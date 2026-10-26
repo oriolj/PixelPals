@@ -52,7 +52,9 @@ then `CLAUDE.md` + `AGENTS.md`, `README.md`, `Makefile`, `game/`, `art_src/`,
   launcher's `catalog.gd` only look in `games/`. Extend both to
   `adventures/`, with a launcher test for it. `make list` already shows both.
 - The shared pointer: `players.gd` has no mouse and no "any device moves one
-  cursor" helper. Add it to `../shared/`, not inside the adventure.
+  cursor" helper. Add it to `../shared/`, not inside the adventure. Plan for
+  touch too: the Steam Deck is a target (roadmap in
+  [../docs/ideas.md](../docs/ideas.md#roadmap-play-on-the-steam-deck)).
 - Shared adventure code (rooms, hotspots, inventory, the bubble, the hint
   sparkle, saves) is written in the first adventure, then moved to
   `../shared/` when the second one needs it.

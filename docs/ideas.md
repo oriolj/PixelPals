@@ -64,6 +64,43 @@ is built next, and keep PixelPals green (`make test` at the root):
 - [ ] **Demo driver**: a base class so each game only scripts its own
   inputs.
 
+## Roadmap: play on the Steam Deck
+
+Status: **requested, not started** (Oriol, 2026-10-26). Oriol wants the
+launcher and every game (couch co-op and the [adventures](../adventures/README.md))
+to run on his Steam Deck, handheld or docked to a TV. Nothing below is
+verified on a Deck yet.
+
+What should carry over: SteamOS is x86_64 Linux and Godot has native Linux
+exports (templates for 4.7.2 are installed); the pixel games' 320x180 canvas
+scales x4 to 1280x720 inside the 1280x800 screen (thin bars top and bottom);
+the launcher is 1080p `canvas_items` with keep aspect, so it scales down.
+
+Work, in order:
+- [ ] **How games get onto the Deck and how the launcher starts them.** The
+  launcher runs each game from source with the pinned editor binary
+  (`.tools/godot --path games/<slug>/game`). Either the same on the Deck (a
+  clone plus `make setup`, if SteamOS has the tools), or exported builds
+  with the runner pointed at the exported binaries. Decision pending.
+- [ ] **Add the launcher to Steam** as a non-Steam game and check in Game
+  Mode that it can start a game as a child process and come back to the
+  front afterwards.
+- [ ] **Controls**: the built-in controls (through Steam Input) must take a
+  seat like any pad, and View + Menu must work as the Back + Start quit
+  combo. The Deck has no keyboard, so the keyboard blocks don't apply when
+  it's handheld; docked, extra Bluetooth pads take the other seats.
+- [ ] **Adventures**: the touchscreen (and the trackpads) are natural pointer
+  inputs; add touch to the shared pointer.
+- [ ] **Readability on a 7" screen**: check the launcher cards and the small
+  sprites handheld, not only on the TV.
+
+Open decisions for Oriol:
+- Exported builds or run from source on the Deck.
+- The fan-character packs on the Deck: allowed (it's a family machine,
+  local only), but they would have to be copied over by hand and never
+  synced through the public repo.
+- How files reach the Deck (git clone, Syncthing, a copy over Tailscale).
+
 ## Open questions (all games)
 
 - **Dad plus toddler only.** With two pads, the second pad takes seat 2, not
