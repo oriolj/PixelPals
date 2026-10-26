@@ -25,6 +25,8 @@ games/<slug>/         one game each
   game/               the Godot project (project.godot at its root)
   cover.png           the launcher's card image (made by make covers; committed)
   art_src/, tools/    the game's own art sources and generators
+adventures/           point-and-click adventures the family plays together (not couch co-op;
+                      their own formula in adventures/CLAUDE.md), same <slug>/ shape as games/
 launcher/             the TV game picker (Godot, 1080p): make launcher; see launcher/CLAUDE.md
   tools/covers.py     make covers: each committed game's cover.png from its demo capture
 docs/ideas.md         index of every game idea and its status

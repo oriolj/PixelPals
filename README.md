@@ -47,5 +47,8 @@ make test             # tests of every playable game
 | [Where Are Greyssie and Kira?](games/greyssie-and-kira/PLAN.md): find our two grey cats around the house | plan |
 | [Pony Trails](games/pony-trails/PLAN.md): groom, ride the trail with a foal, horse show | plan |
 
+Point-and-click adventures, which the whole family plays together with one
+pointer, live in [adventures/](adventures/README.md).
+
 The ideas and the reasoning behind them are in [docs/ideas.md](docs/ideas.md).
 Contributor and agent rules are in [CLAUDE.md](CLAUDE.md).

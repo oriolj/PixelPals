@@ -20,8 +20,8 @@ help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(C)%-16s$(R) %s\n", $$1, $$2}'
 	@echo -e "  Per game: $(Y)make -C games/<slug> help$(R)   (built: $(BUILT))"
 
-list: ## List every game and its status
-	@for d in games/*/; do s=$$(basename $$d); \
+list: ## List every game and adventure and its status
+	@for d in games/*/ $(wildcard adventures/*/); do s=$$(basename $$d); \
 		if [ -f $$d/Makefile ]; then st="$(G_)playable$(R)"; else st="$(Y)plan$(R)"; fi; \
 		t=$$(grep -m1 '^# ' $$d/PLAN.md $$d/README.md 2>/dev/null | head -1 | sed 's/^[^#]*# //'); \
 		printf "  %-22s %b  %s\n" "$$s" "$$st" "$$t"; done
