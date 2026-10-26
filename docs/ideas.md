@@ -76,12 +76,30 @@ exports (templates for 4.7.2 are installed); the pixel games' 320x180 canvas
 scales x4 to 1280x720 inside the 1280x800 screen (thin bars top and bottom);
 the launcher is 1080p `canvas_items` with keep aspect, so it scales down.
 
+Decided (Oriol, 2026-10-26):
+- **Run from source**, the same way as on the TV PC: the launcher starts
+  each game with the pinned binary (`.tools/godot --path games/<slug>/game`).
+  No exported builds.
+- **The fan-character packs go on the Deck.** It is a family machine. They
+  are still never committed, and they reach the Deck only by the copy below.
+- **The files are copied over Tailscale** from the family machine, not
+  cloned on the Deck: the working tree including the gitignored
+  `private_pack/` and `art_src/private/` folders and `.tools/` (the Linux
+  Godot binary runs as is), without `.git/` and the `game/.godot/` caches
+  (the launcher re-imports a game whose cache is missing).
+
+Depends on: the Deck on the tailnet with sshd on. That setup is tracked in
+Oriol's private hq `TODO.md` ("Set up the Steam Deck…", not started).
+
 Work, in order:
-- [ ] **How games get onto the Deck and how the launcher starts them.** The
-  launcher runs each game from source with the pinned editor binary
-  (`.tools/godot --path games/<slug>/game`). Either the same on the Deck (a
-  clone plus `make setup`, if SteamOS has the tools), or exported builds
-  with the runner pointed at the exported binaries. Decision pending.
+- [ ] **A `make deck-sync DECK=<host>` target**: rsync over Tailscale ssh
+  into `~/PixelPals` on the Deck, with the excludes above. Check that
+  SteamOS has rsync; if not, `tar` over ssh. Agents never sync a private
+  pack anywhere except the Deck.
+- [ ] **Start without make**: the Steam shortcut runs
+  `~/PixelPals/.tools/godot --path ~/PixelPals/launcher/game --fullscreen`,
+  so the Deck needs no make, uv or Python just to play (SteamOS's root is
+  read-only and image-updated; the home directory survives updates).
 - [ ] **Add the launcher to Steam** as a non-Steam game and check in Game
   Mode that it can start a game as a child process and come back to the
   front afterwards.
@@ -93,13 +111,6 @@ Work, in order:
   inputs; add touch to the shared pointer.
 - [ ] **Readability on a 7" screen**: check the launcher cards and the small
   sprites handheld, not only on the TV.
-
-Open decisions for Oriol:
-- Exported builds or run from source on the Deck.
-- The fan-character packs on the Deck: allowed (it's a family machine,
-  local only), but they would have to be copied over by hand and never
-  synced through the public repo.
-- How files reach the Deck (git clone, Syncthing, a copy over Tailscale).
 
 ## Open questions (all games)
 
