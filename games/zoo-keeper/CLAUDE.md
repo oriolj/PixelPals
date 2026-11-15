@@ -3,7 +3,8 @@
 One game of the couch co-op monorepo. The repo-wide rules are in
 [../../CLAUDE.md](../../CLAUDE.md), so read that first. Run every `make` below
 from this folder (`games/zoo-keeper/`), or from the root with
-`make start G=zoo-keeper`. The plan and its history are in [PLAN.md](PLAN.md).
+`make start G=zoo-keeper`. The plan and its history are in [PLAN.md](PLAN.md); how to play is in
+[README.md](README.md).
 
 Dad walks the keeper and the food cart around a tiny zoo. The 5-year-old picks
 which food each hungry animal wants from four pictures on a cross-shaped
@@ -26,8 +27,9 @@ Load the **video-games** skill (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKIL
   scripts in `game/scripts/screens/<name>.gd` that build their children.
 - **Flat vector look, not pixel art** (a deliberate exception to the skill's
   pixel-art default; see PLAN.md "Art direction"): 1280x720 canvas,
-  `canvas_items` stretch, aspect `keep`, 2D MSAA plus antialiased
-  `Polygon2D`/`Line2D`. There are **no image files**: every asset is a
+  `canvas_items` stretch, aspect `keep`, antialiased
+  `Polygon2D`/`Line2D` (no 2D MSAA: the Compatibility renderer ignores the
+  `msaa_2d` setting in `project.godot`). There are **no image files**: every asset is a
   `Node2D` tree built by code in `game/scripts/vector/`.
 - **Keyboard-only must always be playable**, with 1, 2 or 3 seats, pads and
   keyboard mixed.
@@ -52,7 +54,7 @@ Load the **video-games** skill (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKIL
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only here).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` (`Game`) belongs to this game:
 
 - `Game.goto("join"|"select"|"zoo"|"party"|"gallery")`.
@@ -62,7 +64,8 @@ Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
 - Results: `Game.stars`, `Game.meals`. `Game.run_seconds` overrides the 7 min
   (the demo uses 90 s). `Game.first_hungry` pins the first hungry animals.
 - **Music ducking lives here** (`Game.voice(animal)`, `Game.duck(seconds)`),
-  a local helper because shared `sfx.gd` has none; it lowers `Sfx._music`.
+  a local helper because shared `sfx.gd` has none; it lowers `Sfx._music`
+  (backlog: `Sfx.duck` in [docs/ideas.md](../../docs/ideas.md)).
 
 Game code (`game/scripts/`):
 

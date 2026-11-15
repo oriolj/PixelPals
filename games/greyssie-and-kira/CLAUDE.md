@@ -105,7 +105,7 @@ locally to derive palettes and markings, then left there.
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are symlinks
-into `../../shared/godot/autoload/` (read-only here). `game_state.gd` (`Game`):
+into `../../shared/godot/autoload/` (shared by every game: edit them in `shared/`, then run `make test` at the root). `game_state.gd` (`Game`):
 - `Game.goto("join"|"select"|"house"|"party")`; flow join → select → house →
   party → select.
 - Seats `Game.WALKER/LASER/TREATS` = 0/1/2; `Game.roster` (riders + private

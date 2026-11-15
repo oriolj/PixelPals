@@ -46,7 +46,7 @@ customers, about 5 minutes. Personal (oriolj) scope. Load the
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are **symlinks
-into `../../shared/godot/autoload/`** (read-only from here; `Art` is unused,
+into `../../shared/godot/autoload/`** (edit them in `shared/`, then run `make test` at the root; `Art` is unused,
 the art is vector code). `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"kitchen"|"party"|"gallery")`; `Game.CHEFS`

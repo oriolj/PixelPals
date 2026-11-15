@@ -28,7 +28,7 @@ Load the **video-games** skill (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKIL
   `sfx.gd`, and this game's `scripts/art_image.gd`). Run/test targets depend on
   `ensure-import`.
 - **Third-party characters** live in `game/private_pack/` and `art_src/private/`
-  (copied from PixelPals, gitignored and kept only on the family's machine (never committed)).
+  (copied from PixelPals, gitignored, never committed, kept only on the family's machine).
   `make export-linux` excludes the pack.
 - **Verify before claiming:** `make test`, then `make shots` and look at
   `shots/<screen>/sheet.png`.
@@ -43,7 +43,7 @@ Load the **video-games** skill (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKIL
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are **symlinks into
-`../../shared/godot/autoload/`** (read-only here). `game_state.gd` is this game's:
+`../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root). `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"dig"|"party")`; `Game.roster` (rider ids + private pack);
   `Game.digger_skin` / `Game.digger_sprite()` (the driver's paint job);
@@ -121,7 +121,7 @@ Sounds (`tools/sfx.py`, 44.1 kHz mono, SFX at -15 LUFS): `dig_1..3`, `scoop`,
   boomer seated, a surprise boom goes off every 20 s.
 - **party:** the truck tips, the treasures bounce into a row, then select.
 
-## Proposed shared changes (not made: shared/ is read-only for this game)
+## Proposed shared changes (not made yet; make them in `shared/`)
 
 - `art.gd`: an `Art.image(name) -> Image` accessor (what `scripts/art_image.gd` does).
 - `sfx.gd`: `Sfx.set_music_volume(db)` / `Sfx.duck(db, seconds)` instead of

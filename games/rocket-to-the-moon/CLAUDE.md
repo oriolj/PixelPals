@@ -46,7 +46,7 @@ Load the **video-games** skill (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKIL
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are **symlinks into
-`../../shared/godot/autoload/`** (read-only here). `game_state.gd` belongs to this game.
+`../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root). `game_state.gd` belongs to this game.
 
 - **Players** (shared): ask per seat. `Seat.DRIVER/GUNNER/HONKER` = Pilot/Grabber/Launcher.
 - **Game** (`game_state.gd`):

@@ -65,8 +65,8 @@ barn or 6 minutes with a giant vegetable and a village fair.
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only here; see
-PixelPals's CLAUDE.md for their API). `game_state.gd` is this game's:
+**symlinks into `../../shared/godot/autoload/`** (edit them in `shared/`, then run `make test` at the root;
+their API is in [PixelPals's CLAUDE.md](../pixelpals/CLAUDE.md#architecture-the-contracts)). `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"level"|"party"|"crops")`; `crops` is the
   developer contact sheet, outside the flow.

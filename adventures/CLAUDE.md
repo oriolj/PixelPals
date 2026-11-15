@@ -44,13 +44,16 @@ It replaces the PixelPals formula for this folder only:
 
 The same shape as a game: `adventures/<slug>/` with `PLAN.md` before any code,
 then `CLAUDE.md` + `AGENTS.md`, `README.md`, `Makefile`, `game/`, `art_src/`,
-`tools/`, `cover.png`.
+`tools/`, `cover.png`. List every adventure and its status in
+[README.md](README.md); otherwise follow the root file's "Starting a game from
+its plan" steps.
 
 ## Still to do when the first adventure is built
 
-- The root `Makefile` (`BUILT`, `setup`, `test`, `start G=`) and the
-  launcher's `catalog.gd` only look in `games/`. Extend both to
-  `adventures/`, with a launcher test for it. `make list` already shows both.
+- The root `Makefile` (`BUILT`, `setup`, `test`, `start G=`, `demo`,
+  `shots`), the launcher's `catalog.gd` and `launcher/tools/covers.py`
+  (`make covers`) only look in `games/`. Extend all three to `adventures/`,
+  with a launcher test for it. `make list` already shows both.
 - The shared pointer: `players.gd` has no mouse and no "any device moves one
   cursor" helper. Add it to `../shared/`, not inside the adventure. Plan for
   touch too: the Steam Deck is a target (roadmap in

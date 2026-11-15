@@ -61,7 +61,7 @@ few seconds before night, demo only) and `party`.
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only here).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"level"|"party")`; `Game.roster`;

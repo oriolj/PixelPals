@@ -3,7 +3,10 @@
 Games that Oriol plays on the couch with his kids, aged 5 and 2. They run on a
 Linux PC on the TV with up to 3 pads, or keyboard only. The repo is
 [oriolj/PixelPals](https://github.com/oriolj/PixelPals) (**public** since 2026-09-27), named
-after its first game. It is personal (oriolj) scope.
+after its first game. It is personal (oriolj) scope. There is no deploy and
+no team: the games run from source on the TV PC, and pushing to `master`
+publishes to the public repo, so check `git status` for private material
+(fan packs, family data) before every push.
 
 Load the **video-games** skill
 (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKILL.md`) before working here.
@@ -20,7 +23,7 @@ shared/
   godot/autoload/     players.gd (seats + input + the Back+Start quit combo), art.gd (sprite loader), sfx.gd (sound)
   tools/shots.py      frame-capture inspection sheet
 games/<slug>/         one game each
-  PLAN.md             the plan (every game has one; built games keep it as history)
+  PLAN.md             the plan (every game except the first, pixelpals, has one; built games keep it as history)
   CLAUDE.md, AGENTS.md -> CLAUDE.md, README.md, Makefile   (built games)
   game/               the Godot project (project.godot at its root)
   cover.png           the launcher's card image (made by make covers; committed)
@@ -66,7 +69,13 @@ To see which games are playable and which are plans, run `make list`.
   they were purged from its history on 2026-09-27). Every game must run
   without them (the roster falls back to the original five). **Never commit
   them, force-add them, export a private pack, or show one in anything
-  published.** Back them up outside git (see `USER_TODO.md`).
+  published.** Back them up outside git (see `USER_TODO.md`). The one
+  allowed copy is to the family's Steam Deck (planned, not built: see
+  [docs/ideas.md](docs/ideas.md#roadmap-play-on-the-steam-deck)).
+  A fresh clone, or a second checkout, has none of the gitignored state (no
+  `.tools/`, no venv, no packs): run `make setup` first, and never delete a
+  checkout without checking it for `private_pack/` and `art_src/private/`
+  folders, since it may hold the only working copy of the packs.
 - **Every game quits from a pad.** The shared `players.gd` quits on
   Back/Select + Start held 1.5 s on any pad, or Ctrl+Q (back to the
   launcher). Never bind Back+Start (or Ctrl+Q) to anything else, and do not
@@ -90,5 +99,6 @@ To see which games are playable and which are plans, run `make list`.
 3. Write the contracts first (seats, screens, asset names in the game's
    CLAUDE.md). Then split the work across parallel agents by path ownership,
    as PixelPals did (see the skill's field notes).
-4. Add the game to `docs/ideas.md` and to hq `docs/projects.md` when it
-   becomes playable.
+4. When it becomes playable, update `docs/ideas.md`, the status table in the
+   root `README.md`, hq `docs/projects.md` and the oriolj.com portfolio entry
+   ("PixelPals couch games" in `~/git/oriolj/oriolj.com` `src/data/projects.ts`).

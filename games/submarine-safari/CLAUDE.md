@@ -50,7 +50,7 @@ SHOT_SECONDS=60` · `make shots` · `make editor` · `make export-linux`
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only from here).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"level"|"album")`; flow `join -> select ->
@@ -135,8 +135,8 @@ low-pass opens as you go deeper), `music_album` (96 bpm, menus and album),
 
 ## Local copies instead of shared changes
 
-The plan asked to move these into `shared/`; agents may not edit it, so they
-live here and are proposed to the coordinator:
+The plan asked to move these into `shared/`; that is not done yet (edit
+`shared/` directly and run `make test` at the root):
 
 - `tools/sprites.py`: PixelPals's renderer + `--palette` (32-char indices
   `0-9a-v`), a `; palette: <name>` file directive that remaps grids from

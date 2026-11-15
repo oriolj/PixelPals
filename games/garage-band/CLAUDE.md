@@ -48,24 +48,25 @@ party screen replays the band's own recording while the band bows. Personal
   `sfx.gd`, riders through the shared `art.gd`. The Makefile's run/test
   targets depend on `ensure-import`.
 - **A `-s` script must `load()`, not `preload()`, anything naming an
-  autoload** (`tools/render_demo.gd`): preloads compile before the autoloads
+  autoload** (`game/tools/render_demo.gd`): preloads compile before the autoloads
   exist. And a `-s` script that errors never quits: guard with `timeout`.
 - **Keyboard-only is always playable**, 1, 2 or 3 seats, pads mixed in.
 - **Third-party characters** live in `game/private_pack/` (copied from
-  PixelPals, gitignored and kept only on the family's machine (never committed)). `make
+  PixelPals, gitignored, never committed, kept only on the family's machine). `make
   export-linux` excludes it. Never publish it.
 
 ## Commands
 
-`make start` · `make demo SHOT_SCREEN=play` · `make test` · `make sfx` ·
-`make riders` · `make assets` · `make audio-check` · `make shot
+`make setup` (first) · `make start` · `make demo SHOT_SCREEN=play` · `make test` · `make sfx` ·
+`make riders` (needs PixelPals's private pack on disk: on a clone without it the
+pack copy fails after the five original riders are copied) · `make assets` · `make audio-check` · `make shot
 SHOT_SCREEN=play` · `make shots` · `make editor` · `make export-linux`
 (`make setup-export` once). `make help` lists them all.
 
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only here).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` belongs to this game:
 
 - **Game**: `Game.goto("join"|"select"|"play"|"party")`, `Game.roster`,

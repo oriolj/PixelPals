@@ -53,13 +53,13 @@ ends with a yawn. Personal (oriolj) scope. Load the **video-games** skill
 `make setup` · `make start` · `make demo SHOT_SCREEN=fort` · `make test` ·
 `make sprites` · `make sfx` (`make sfx-check` for spectrograms) · `make assets` ·
 `make shot SHOT_SCREEN=fort` · `make shots` · `make light-check` · `make editor` ·
-`make export-linux` · `make tmux` / `tmux-d` / `tmux-n`. `make help` lists everything.
+`make export-linux` (`make setup-export` once) · `make tmux` / `tmux-d` / `tmux-n`. `make help` lists everything.
 
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are **symlinks
-into `../../shared/godot/autoload/`** (read-only here; see the root CLAUDE.md
-and PixelPals's CLAUDE.md for their API). `game_state.gd` belongs to this game:
+into `../../shared/godot/autoload/`** (edit them in `shared/`, then run `make test` at the root;
+their API is in [PixelPals's CLAUDE.md](../pixelpals/CLAUDE.md#architecture-the-contracts)). `game_state.gd` belongs to this game:
 
 - `Game.goto("join"|"select"|"fort"|"party")`; flow `join → select → fort →
   party → select`.

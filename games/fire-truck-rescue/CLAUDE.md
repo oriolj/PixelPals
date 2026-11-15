@@ -57,7 +57,7 @@ over, no text, 4-6 minute runs. Personal (oriolj) scope. Load the
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are **symlinks
-into `../../shared/godot/autoload/`** (read-only for this game).
+into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"level"|"party")`; `Game.roster`;
@@ -147,7 +147,7 @@ plays a whole run with the demo driver (every fire, every cat, home, party).
 
 ## Diverging from shared (proposals, not applied)
 
-This game did not edit `shared/`; the PLAN's extraction step was replaced by
+At build time this game did not edit `shared/`; the PLAN's extraction step was replaced by
 local copies (join/select/party screens, `sprites.py`, `sfx.py`). Proposed
 shared additions: `Sfx.loop(name, on, volume_db, pitch)` (what `loops.gd`
 does), and neutral seat aliases `Seat.ADULT/KID/TODDLER`.

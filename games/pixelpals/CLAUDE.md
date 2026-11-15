@@ -3,6 +3,7 @@
 One game of the couch co-op monorepo. The repo-wide rules are in
 [../../CLAUDE.md](../../CLAUDE.md), so read that first. Run every `make` below from
 this folder (`games/pixelpals/`), or from the root with `make start G=pixelpals`.
+How to play: [README.md](README.md). This first game has no `PLAN.md`.
 
 A couch co-op pixel-art game for Oriol and his kids (5 and 2). Everyone shares
 one flying bathtub that scrolls on its own through the sky:
@@ -35,14 +36,13 @@ Write every new lesson there, or in its `references/field-notes.md`.
 - **No text in the game UI.** Use icons, colours and characters. (Debug
   overlays are fine behind a flag.)
 - **Never let a child's input end or hurt the run.**
-- **Third-party characters** (Sonic, Shadow, Knuckles, Robotnik, the three
-  Minions, Mario, Luigi) are fan art for private family use. They live in
-  `game/private_pack/` and `art_src/private/` and ARE committed, because
-  [oriolj/PixelPals](https://github.com/oriolj/PixelPals) is a **private**
-  repo (Oriol, 2026-09-26). So: **never make this repo public, fork it
-  publicly, export the pack or show it in anything published** while the pack
-  is in the history. The shippable cast is penguin, monkey, fox, frog and
-  robot; `make export-linux` excludes the pack.
+- **Third-party characters**: follow the root rule in
+  [../../CLAUDE.md](../../CLAUDE.md). The repo is **public**; the pack is
+  gitignored, exists only on the family's machine and is **never committed**.
+  This game is where the pack originates: `game/private_pack/` (art, its own
+  `manifest.json`, `riders.json`) and `art_src/private/`; other games copy
+  from here. The shippable cast is penguin, monkey, fox, frog and robot;
+  `make export-linux` excludes the pack.
 - **Verify before claiming.** Run `make test` for logic and `make shot
   SHOT_SCREEN=<screen>` for visuals, then look at `shots/<screen>/sheet.png`
   (it is upscaled for inspection).
@@ -51,7 +51,7 @@ Write every new lesson there, or in its `references/field-notes.md`.
 
 `make setup` · `make start` (play) · `make demo` (plays itself) · `make test` ·
 `make sprites` · `make sfx` · `make assets` · `make shot SHOT_SCREEN=level` ·
-`make shots` · `make editor` · `make export-linux`. Run `make help` for the full list;
+`make shots` · `make editor` · `make export-linux` (`make setup-export` once). Run `make help` for the full list;
 the tmux targets live in the root Makefile.
 
 ## Architecture: the contracts
@@ -62,15 +62,26 @@ Autoloads (`game/autoload/`). `players.gd`, `art.gd` and `sfx.gd` are **symlinks
 
 - **Players** (`players.gd`): seats and input. Always ask per SEAT:
   - `Players.move(seat)` returns an analog `Vector2`.
-  - `Players.dir4(seat)` returns a `Vector2i` in 4 directions.
+  - `Players.dir4(seat)` returns a `Vector2i` in 4 directions;
+    `Players.dir4_just_pressed(seat)` returns it only on the frame it
+    changes (one event per flick, for menus and choices).
   - `Players.pressed(seat, b)` / `Players.just_pressed(seat, b)`, with `b` in
-    `"a"`, `"b"`, `"start"` or `"any"`.
+    `"a"`, `"b"`, `"start"` or `"any"`. `Players.anyone_just_pressed(b)`
+    checks every seat.
+  - Seating: `join(device)`, `join_seat(device, seat)`, `leave(seat)`,
+    `reset()`, `seat_of`, `device_of`, `is_seated`, `seated_count`; per
+    device: `device_move`, `device_pressed`, `device_just_pressed`,
+    `unseated_devices_just_pressed(b)` (join screens).
   - Constants and state: `Players.Seat.DRIVER/GUNNER/HONKER`,
     `Players.SEAT_COLORS`, `Players.riders[seat]`.
   - Devices: `pad:<id>`, `kb:0` (WASD + Shift/Tab, Q back, Esc start),
-    `kb:1` (arrows + Enter/Ctrl, Backspace back, P start), `kb:2` (Space
+    `kb:1` (arrows + Enter/keypad Enter/Ctrl, Backspace back, P start), `kb:2` (Space
     and every unowned key), and `demo:<n>` (scripted with
     `Players.set_scripted`).
+  - Quit combo (Back/Select + Start held `QUIT_HOLD_SECONDS` = 1.5 s, or
+    Ctrl+Q): `Players.quit_combo_enabled` (launcher only), `quit_action`
+    (tests swap it), signal `quit_requested`. Details in
+    [../../launcher/CLAUDE.md](../../launcher/CLAUDE.md).
 - **Game** (`game_state.gd`):
   - `Game.goto("join"|"select"|"level"|"party")` switches screens.
   - It holds `Game.roster` (rider ids, original set plus the private pack's
@@ -79,12 +90,14 @@ Autoloads (`game/autoload/`). `players.gd`, `art.gd` and `sfx.gd` are **symlinks
 - **Art** (`art.gd`):
   - `Art.sprite(name, tint, fallback_size)` returns a playing
     `AnimatedSprite2D`. `Art.frames(...)` returns the `SpriteFrames`, and
-    `Art.size_of(name)` the frame size.
+    `Art.size_of(name)` the frame size; `Art.has(name)` says whether a
+    sprite exists.
   - When no PNG exists yet it returns a solid placeholder rectangle, so code
     never waits for art.
   - The PNGs are horizontal frame strips in `game/art/`, described by
     `game/art/manifest.json`.
-- **Sfx** (`sfx.gd`): `Sfx.play(name, pitch, volume_db)`, `Sfx.music(name)`.
+- **Sfx** (`sfx.gd`): `Sfx.play(name, pitch, volume_db)`, `Sfx.music(name)`,
+  `Sfx.stop_music()`, `Sfx.muted`.
   Files are `game/audio/<name>.wav` or variants `<name>_1.wav`,
   `<name>_2.wav`… A missing file is a no-op.
 

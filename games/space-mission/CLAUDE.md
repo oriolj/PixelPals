@@ -62,7 +62,7 @@ seat completes itself after 5 s. Personal (oriolj) scope.
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only from here).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"orbit"|"landing"|"mars"|"party")`.
@@ -82,7 +82,7 @@ Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
   party -> select. Headless runs take no photos (the dummy renderer has no
   pixels); tests inject `capture_source`.
 
-Tests (`game/tests/`, 67, GUT): `logic/` (IK, flight, station, terrain,
+Tests (`game/tests/`, GUT): `logic/` (IK, flight, station, terrain,
 rover, helicopter, landing beats, photos), `stages/` (orbit, mars, the flow:
 stage select, seat fall-backs, the Pilot-only pause, the toddler never
 changing the outcome), `menus/` (join, select, demo driver), `test_players`.
@@ -187,7 +187,8 @@ mono): `quindar_in`, `quindar_out`, `thruster`, `arm_move`, `grab`, `clunk`,
 
 ## Local copies instead of shared changes
 
-`shared/` is read-only for this game; proposed extractions are in PLAN.md:
+Proposed extractions into `shared/` (not done yet; edit `shared/` directly)
+are in PLAN.md:
 
 - `tools/sprites.py`: Submarine Safari's renderer, plus the helmet overlay
   (any rider -> astronaut) with a fit lint, and `REMAP_OVERRIDES` for the

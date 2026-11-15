@@ -63,7 +63,7 @@ for one seat completes itself after 5 s. Personal (oriolj) scope.
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only from here).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
 - `Game.goto("join"|"select"|"stable"|"trail"|"show"|"party")`.
@@ -102,7 +102,7 @@ the Rider-only pause (`scripts/view/pause.gd`). Views: `tex.gd` (frames,
 `anims.json` ranges, `points.json` anchors), `anim_sprite.gd`,
 `confetti.gd`, `backdrop.gd` (menus), `loop_audio.gd` (hoof and rain loops).
 
-Tests (`game/tests/`, 51, GUT): `logic/` (grooming, ride, course: every
+Tests (`game/tests/`, GUT): `logic/` (grooming, ride, course: every
 rule the plan names), `stages/` (the cat at 90 s, the toddler never hurting,
 the 1- and 2-seat fall-backs, the pause, the stage select, the show and the
 party end to end), `menus/` (join, select, demo driver), `test_players`.
@@ -235,7 +235,8 @@ foal) and `appaloosa` (foal only).
 
 ## Local copies instead of shared changes
 
-`shared/` is read-only for this game; these are proposed extractions:
+Proposed extractions into `shared/`, not done yet (edit `shared/` directly
+and run `make test` at the root):
 
 - `tools/sprites.py`: Space Mission's renderer (palette remap with
   `REMAP_OVERRIDES`) with the riding-helmet overlay, the coat lint and the

@@ -29,7 +29,8 @@ game over and no text. Load the **video-games** skill
 - **Flat vector art, not pixel art.** Physics rotates blocks to any angle, so
   every shape is a polygon with a 3 px `#1a1c2c` outline, drawn in code in
   the Sweetie 16 palette. The canvas is 640x360 with `canvas_items` stretch,
-  MSAA 2D 4x and no pixel snap. The only PNGs are the riders, reused from
+  no pixel snap and no 2D MSAA (the Compatibility renderer ignores the
+  `msaa_2d` setting in `project.godot`). The only PNGs are the riders, reused from
   PixelPals and drawn at integer scales (x2 in play, x3/x4 in menus) with
   nearest filtering.
 - **Keyboard-only must always work**, with 1, 2 or 3 seats, pads and keyboard mixed.
@@ -37,7 +38,7 @@ game over and no text. Load the **video-games** skill
   The Toppler's press before the button lights is purely cosmetic: faces
   giggle, and no impulse or physics property changes (a test guards this).
 - **Third-party characters** stay in `game/private_pack/` and
-  `art_src/private/` (gitignored and kept only on the family's machine (never committed)). `make
+  `art_src/private/` (gitignored, never committed, kept only on the family's machine). `make
   export-linux` excludes the pack.
 - **Verify before claiming.** Run `make test`, then `make shots`, and look at
   `shots/<screen>/sheet.png` (2x). Physics is not bit-deterministic: tests
@@ -53,7 +54,7 @@ Run `make help` for the full list.
 ## Architecture: the contracts
 
 Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
-**symlinks into `../../shared/godot/autoload/`** (read-only from this game).
+**symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` belongs to this game:
 
 - `Game.goto("join"|"select"|"play"|"party")` switches screens.
@@ -164,5 +165,5 @@ PixelPals menu tune, rendered by our copy of the synth).
 join/select/party screens are adapted copies. The plan wants these extracted
 into `shared/` (a `game_state` router, the menu screens, `shared/tools/synth.py`
 and `shared/godot/vector.gd`, of which `scripts/play/vec.gd` is the
-candidate). That is a coordinator job, because this game's agent may not
-edit `shared/`.
+candidate). None of this is done yet; to do it, edit `shared/` and run
+`make test` at the root.

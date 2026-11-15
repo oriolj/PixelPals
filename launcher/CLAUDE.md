@@ -44,6 +44,16 @@ here: any device drives it. How to use it: [README.md](README.md).
 `make shots` · `make launch-test` (a real launch of PixelPals under xvfb) ·
 `make sfx` · `make icon` · `make help`.
 
+First time on a clone: `make setup-tools` at the root (the pinned Godot into
+`../.tools/`, which every target here runs, and the uv venv). `make shot`,
+`make shots` and `make launch-test` also need `xvfb-run`.
+
+**`SHOT_DEMO=soon` needs a plan-only game**, and every game in `games/` is
+playable now. Without one, `demo.gd` finds no coming-soon card and still
+presses A on the selected card, which launches a real game during the
+capture (so `make shots` does too). Pass `SHOT_ARGS="--root=<abs fixture
+tree>"` with a `games/x/PLAN.md` and no `game/`.
+
 ## Architecture
 
 `game/autoload/players.gd` and `sfx.gd` are symlinks into
@@ -61,6 +71,17 @@ tests every game). Scripts in `game/scripts/`:
 | `main.gd` | The screen: builds everything, reads input from every `Players` device (flick + hold-to-repeat), launches, waits underneath the game (music off, low-processor mode, input ignored, quit combo off), restores. Command-line flags are listed at its top. |
 | `demo.gd` | Scripted `demo:0` device for captures and the launch test (`--demo=browse|soon|power`, `--autolaunch=<slug>`). |
 | `palette.gd` | Sweetie 16. |
+
+Discovery only scans `games/`. When the first adventure exists, extend
+`catalog.gd` to `adventures/<slug>/` with a fixture test (see
+[../adventures/CLAUDE.md](../adventures/CLAUDE.md)). Any `games/<slug>/PLAN.md`
+becomes a "coming soon" card on the kids' TV, so plans not meant for the
+launcher live elsewhere (`docs/ideas.md`).
+
+Roadmap (requested, not started): the launcher must also run on the Steam
+Deck, started without make, with no keyboard, readable on a 7" 1280x800
+screen. Read [../docs/ideas.md](../docs/ideas.md#roadmap-play-on-the-steam-deck)
+before changing launch, restore or text sizes.
 
 While a game runs the launcher stays underneath (not minimised: restoring a
 minimised window is not reliable across X11/Wayland window managers). On
@@ -101,4 +122,5 @@ seamless).
 Discovery against a fixture tree (playable, planned-only, missing cover,
 title fallbacks, pitch, order, the real repo), carousel wrap and offsets,
 runner command building, import-then-launch, exit detection and the
-no-double-launch guard, cover loading and placeholders.
+no-double-launch guard, cover loading and placeholders, the who-is-here
+bubbles (hot-plug, keyboard blocks, one colour per device).
