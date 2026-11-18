@@ -95,30 +95,69 @@ Decided (Oriol, 2026-10-26):
 - **The fan-character packs go on the Deck.** It is a family machine. They
   are still never committed, and they reach the Deck only by the copy below.
 - **The files are copied over Tailscale** from the family machine, not
-  cloned on the Deck: the working tree including the gitignored
+  cloned on the Deck: the tracked files plus the gitignored
   `private_pack/` and `art_src/private/` folders and `.tools/` (the Linux
   Godot binary runs as is), without `.git/` and the `game/.godot/` caches
   (the launcher re-imports a game whose cache is missing).
 
-Depends on: the Deck on the tailnet with sshd on. That setup is tracked in
-Oriol's private hq `TODO.md` ("Set up the Steam Deck…", not started).
+Depends on: (1) the Deck on the tailnet with sshd on, tracked in Oriol's
+private hq `TODO.md` ("Set up the Steam Deck…", not started); (2) one
+canonical checkout that has the fan packs **and** `.tools/` (today neither
+checkout has both: see [../USER_TODO.md](../USER_TODO.md)).
+
+Review (Codex, 2026-11-02; Claude agreed except where noted): keep this
+design, but **prove Game Mode by hand before building any sync tooling**.
+The parts to keep in mind:
+- **Copy an explicit list, not "everything minus excludes"**: the tracked
+  files (`git ls-files`) plus the named private folders and `.tools/`.
+  Excludes would also send the venv, captures, builds and other sessions'
+  untracked work. Keep relative symlinks (`shared/` is linked into every
+  game), reject absolute ones, and gitignore is no privacy boundary for
+  rsync.
+- **No `--delete` at first**, and accept only the known Deck host and target
+  folder, never any `DECK=<host>`. Plain key-authenticated OpenSSH over the
+  tailnet; "Tailscale SSH" is a different feature and not needed.
+- **Saves are outside the copy**: the launcher's `user://launcher.cfg` and
+  the games' albums, paintings and rosettes live under
+  `~/.local/share/godot/app_userdata/<project name>/`, so a sync cannot wipe
+  them, but it does not carry the TV PC's progress either. Moving progress is
+  a separate, explicit step. Keep project names stable (they name the save
+  folder).
+- **Install into a side folder and switch, keeping the old one for
+  rollback.** Claude: not for the first test; add it if a bad update bites.
+- **Launcher import hang** (verified in `launcher/game/scripts/runner.gd`:
+  the IMPORTING state waits with no time limit, with the quit combo off,
+  and only checks that one cache file exists; a game that crashes at start
+  looks like a normal return). Claude: a launcher bug worth fixing for the
+  TV PC too, not a blocker for the first Deck test; the first-run spinner is
+  enough there.
 
 Work, in order:
-- [ ] **A `make deck-sync DECK=<host>` target**: rsync over Tailscale ssh
-  into `~/PixelPals` on the Deck, with the excludes above. Check that
-  SteamOS has rsync; if not, `tar` over ssh. Agents never sync a private
-  pack anywhere except the Deck.
-- [ ] **Start without make**: the Steam shortcut runs
-  `~/PixelPals/.tools/godot --path ~/PixelPals/launcher/game --fullscreen`,
+- [ ] **Hand-copy a minimal tree** (launcher, `shared/`, one game with its
+  private pack, `.tools/`) and add the launcher to Steam as a non-Steam
+  game: absolute paths, an explicit working directory, the native Linux
+  binary (no Proton). The shortcut runs
+  `/home/deck/PixelPals/.tools/godot --path /home/deck/PixelPals/launcher/game --fullscreen`,
   so the Deck needs no make, uv or Python just to play (SteamOS's root is
   read-only and image-updated; the home directory survives updates).
-- [ ] **Add the launcher to Steam** as a non-Steam game and check in Game
-  Mode that it can start a game as a child process and come back to the
-  front afterwards.
-- [ ] **Controls**: the built-in controls (through Steam Input) must take a
+- [ ] **Prove Game Mode**: launch and return several times, the Steam
+  overlay, Steam's Stop (no orphan game left holding input or sound), a
+  game that crashes, suspend and resume, docking and undocking. If focus
+  fails, try a per-game shortcut to isolate it before changing packaging.
+- [ ] **Controls**: use a gamepad layout in Steam Input (a keyboard-style
+  layout would fill the keyboard seats). The built-in controls must take a
   seat like any pad, and View + Menu must work as the Back + Start quit
   combo. The Deck has no keyboard, so the keyboard blocks don't apply when
-  it's handheld; docked, extra Bluetooth pads take the other seats.
+  it's handheld; docked, up to three Bluetooth pads must join without the
+  built-in controls taking a seat by themselves.
+- [ ] **A save-making game** (Paint Party, Submarine Safari) across an
+  update: the save survives.
+- [ ] **Then `make deck-sync`**: rsync over ssh into `/home/deck/PixelPals`
+  with the explicit list above. Check that SteamOS has rsync; if not, `tar`
+  over ssh into an empty folder. Agents never sync a private pack anywhere
+  except the Deck.
+- [ ] **Every game**, handheld and docked, the 3D and audio-heavy ones
+  included.
 - [ ] **Adventures**: the touchscreen (and the trackpads) are natural pointer
   inputs; add touch to the shared pointer.
 - [ ] **Readability on a 7" screen**: check the launcher cards and the small

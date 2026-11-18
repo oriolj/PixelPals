@@ -40,6 +40,51 @@ It replaces the PixelPals formula for this folder only:
   Back+Start / Ctrl+Q quit combo, a `cover.png`, and third-party characters
   (the Pink Panther included) only in a gitignored `private_pack/`.
 
+## Review of the draft (Codex, 2026-10-26): proposed, not adopted
+
+A Codex review proposed these changes. Claude agreed with all but the
+handover detail noted below. **Oriol has not decided**, so the formula above
+still stands. Fold them in only after he agrees (his open questions are in
+[../USER_TODO.md](../USER_TODO.md)).
+
+- **One navigator, not every device on the pointer.** The game cannot tell
+  the 5-year-old's deliberate "do it" from the toddler's mashing, and
+  mashing that opens the inventory or leaves a room annoys everyone even when
+  no progress is lost. Proposal: one device steers and acts (pass it around
+  the sofa); every other device plays a **companion** (a cat that stretches,
+  bats a leaf, meows), rate-limited, that can never move the focus, close a
+  bubble, open the inventory, leave a room or cover a clue. Handing control to
+  a different device takes a deliberate gesture (Claude: hold A for 2 s on the
+  new device; physically passing the same pad needs nothing), never a stick
+  that happens to drift. A disconnected navigator gets an obvious way to
+  reclaim control.
+- **Hotspot focus, not a simulated mouse, on pads and arrows.** A direction
+  jumps to the next big target that way (with hand-authored neighbours where
+  the geometry is ambiguous), A acts, and exits and the inventory are in the
+  focus ring. A real mouse still points and clicks. No dragging, no
+  double-clicks, no precise walking.
+- **Inventory: start with 2 slots** (4 stays the ceiling), fixed positions;
+  the inventory button also closes it; a wrong use gets a kind reaction and
+  keeps the object.
+- **Vary the puzzles.** "The bubble shows it, you bring it" is the opening
+  puzzle, not every puzzle: add visible cause and effect (open a curtain,
+  lift a cushion) and one short sequence reusing an idea already shown. The
+  story must read with the sound off.
+- **Hints on "no progress", not "no presses"** (a toddler pressing all the
+  time would block them forever), in stages: the goal, then the area, then a
+  demonstration. A hint never solves the puzzle by itself.
+- **First adventure smaller**: a grey box with one room, one exchange, one
+  companion reaction and the celebration, played on the TV first; then 2
+  rooms, 3 story beats, about 5-10 minutes. Save after every completed step;
+  on resume, show the current goal again.
+- **Theme**: Codex suggested a fictional home and garden with two original
+  grey cats. Claude's objection: that overlaps "Where Are Greyssie and
+  Kira?". Oriol's call.
+- **Before growing past the prototype**, a couch playtest should show that the
+  5-year-old acts without constant correction, the toddler's input never
+  steals the navigation or hides a clue, an adult can read the goal from the
+  picture, and quitting and reopening keeps the progress and the context.
+
 ## Layout
 
 The same shape as a game: `adventures/<slug>/` with `PLAN.md` before any code,
@@ -53,7 +98,10 @@ its plan" steps.
 - The root `Makefile` (`BUILT`, `setup`, `test`, `start G=`, `demo`,
   `shots`), the launcher's `catalog.gd` and `launcher/tools/covers.py`
   (`make covers`) only look in `games/`. Extend all three to `adventures/`,
-  with a launcher test for it. `make list` already shows both.
+  with a launcher test for it. `make list` already shows both. The
+  launcher's "recently played" list and `make start G=` key games by bare
+  slug, so a slug must be unique across `games/` and `adventures/` (or be
+  qualified). One carousel is enough for both kinds.
 - The shared pointer: `players.gd` has no mouse and no "any device moves one
   cursor" helper. Add it to `../shared/`, not inside the adventure. Plan for
   touch too: the Steam Deck is a target (roadmap in
