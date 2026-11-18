@@ -4,6 +4,10 @@ These need the couch, the kids, ears or real pads, which an agent cannot
 provide. Nothing is blocked; each playtest tunes the next iteration of
 that game.
 
+- [ ] **Answer the pending decisions in the
+  [Anywhere Circuit plan](docs/plans/anywhere-circuit.md)**, at the end of the
+  file. They are yours because they set the game's home, audience and scope.
+  This game alone is blocked until then: its repo and first milestone (M0).
 - [ ] **Couch playtests.** Run `make start G=<slug>` on the TV PC (`make list`
   shows the 13 playable games). Keyboard: WASD+Shift, arrows+Enter,
   Space/any other key. Pads: 8BitDo in X-input mode. For each game, note in

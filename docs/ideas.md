@@ -30,6 +30,18 @@ All 12 ideas were built on 2026-09-27, one agent per game, each plan implemented
 | 14 | **[Where Are Greyssie and Kira?](../games/greyssie-and-kira/PLAN.md)** | walks the house (3 floors, stairs), opens hiding spots, carries the cats | laser dot lures shy cats out | treat bag: the nearest cat meows back and shows its room | pixel (Sweetie 16) | our own two grey cats in our own home |
 | 15 | **[Pony Trails](../games/pony-trails/PLAN.md)** | stable: hooves and saddle; trail: rides the mare (gaits, jump assist); show: the jumping course | brushes the mud off, steers the tethered foal between lanes, foal mini course | NEIGH: carrots, animals answer, gates open, show bell | pixel (Endesga 32) | the kids love horses: care, ride, show, rosette wall |
 
+## Beyond the formula
+
+Not for the kids' launcher, so it has no `games/` folder yet.
+
+- **[Anywhere Circuit](plans/anywhere-circuit.md)** (working title, plan only,
+  2026-11-02): draw a circuit on a map of any place and race it as a 3D track
+  built from public data, Spain and Catalonia first. Time-attack stunt racing
+  for browser, Android, iOS and Steam Deck. It does not follow the PixelPals
+  formula, and the plan recommends a web stack instead of Godot and a separate
+  repo. Depends on Oriol's answers to the plan's pending decisions. Nothing is
+  built.
+
 ## A path toward independence
 
 When the 5-year-old gets better, give them their own character with a tether
