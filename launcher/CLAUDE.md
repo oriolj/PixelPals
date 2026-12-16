@@ -83,6 +83,14 @@ Deck, started without make, with no keyboard, readable on a 7" 1280x800
 screen. Read [../docs/ideas.md](../docs/ideas.md#roadmap-play-on-the-steam-deck)
 before changing launch, restore or text sizes.
 
+Known bug (verified 2026-11-02, not fixed): `runner.gd`'s IMPORTING state
+waits for the headless import with no time limit and with the quit combo
+off, and it only checks that one cache file exists. A hung import leaves
+the TV stuck on the spinner, and a game that crashes at start looks like a
+normal return. Fix: a timeout that returns to IDLE, the combo available
+while importing, and a launch that ends within a few seconds flagged as a
+failure. Add tests with the faked `spawn`/`is_alive`.
+
 While a game runs the launcher stays underneath (not minimised: restoring a
 minimised window is not reliable across X11/Wayland window managers). On
 return it calls `window_move_to_foreground()`, and it ignores input until
