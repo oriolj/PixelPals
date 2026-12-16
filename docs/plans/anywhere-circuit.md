@@ -7,6 +7,22 @@ time-attack stunt racer: short laps, instant restart, ghosts and medals.
 
 Status: plan (2026-11-02). No code yet. Decisions pending are at the end.
 
+**Picking this up later (checked 2026-12-16):**
+
+1. Read this file from start to end. The [Codex review](#review-by-codex-2026-11-02-not-yet-folded-into-the-sections-above)
+   is not yet merged into the plan, and the
+   [pending decisions](#decisions-pending-oriol) block all the code.
+2. Once Oriol has answered decisions 0 to 9, rewrite the plan with those
+   answers and the Codex review. Then create the game's home (decision 1) and
+   start M0 with its driving gate.
+3. The public data was probed on 2026-11-02. Before building on any source,
+   probe it again with the requests in [Public data](#public-data-as-tested-on-2026-11-02),
+   because services and their terms change. The probe scripts were temporary
+   files and are gone; those requests are enough to write them again.
+4. Lessons that apply to other projects go in the video-games skill's field
+   notes (`LLM_SKILLS/skills/video-games/references/field-notes.md`, entry of
+   2026-11-02). Things only Oriol can do go in [USER_TODO.md](../../USER_TODO.md).
+
 This file sits in `docs/plans/` on purpose. A `PLAN.md` under `games/` would
 appear on the kids' TV launcher as a "coming soon" card, and this game does
 not follow the PixelPals formula: it has a map editor with search and text,
