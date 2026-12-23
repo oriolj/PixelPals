@@ -1,10 +1,16 @@
 # Couch co-op games monorepo. Each game lives in games/<slug>/ with its own
 # Makefile; this one holds the shared tools and forwards to a game with G=<slug>.
+# Godot games have game/, Three.js games web/; games/<slug>/game.json tags each
+# one with its crew (grownup-5-2, grownup-5-5) and engine (godot, threejs).
 GODOT_VERSION := 4.7.2
 # No G: `make start` opens the TV launcher. G=<slug> picks one game.
 G             ?=
 GAME_G        := $(or $(G),pixelpals)
 SESSION       := pixelpals
+# make list CREW=grownup-5-5 shows only that crew's games.
+CREW          ?=
+# How many games `make test` runs at once (each is its own headless process).
+JOBS          ?= $(shell n=$$(nproc); echo $$((n < 8 ? n : 8)))
 # Games that are built (have a Makefile); the rest are plans only.
 BUILT         := $(patsubst games/%/Makefile,%,$(wildcard games/*/Makefile))
 
@@ -13,18 +19,23 @@ G_ := \033[32m
 Y  := \033[33m
 R  := \033[0m
 
-.PHONY: help list setup setup-tools start demo test shots launcher launcher-window covers install-desktop tmux tmux-d tmux-n tmux-new-session
+.PHONY: help list setup setup-tools setup-web start demo test shots launcher launcher-window covers install-desktop tmux tmux-d tmux-n tmux-new-session
 
 help: ## Show this help
 	@echo -e "  $(G_)On the TV: make launcher$(R)  (any pad or keyboard picks a game; hold Back+Start or Ctrl+Q to leave a game)"
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(C)%-16s$(R) %s\n", $$1, $$2}'
 	@echo -e "  Per game: $(Y)make -C games/<slug> help$(R)   (built: $(BUILT))"
+	@echo -e "  Who plays: $(Y)grownup-5-2$(R) = grown-up + 5 + 2 years, $(Y)grownup-5-5$(R) = grown-up + two of 5 (make list CREW=...)"
 
-list: ## List every game and adventure and its status
+list: ## List every game and adventure: status, crew, engine (CREW=grownup-5-5 for one crew)
+	@printf "  $(C)%-22s %-9s %-12s %-8s %s$(R)\n" GAME STATUS CREW ENGINE TITLE
 	@for d in games/*/ $(wildcard adventures/*/); do s=$$(basename $$d); \
-		if [ -f $$d/Makefile ]; then st="$(G_)playable$(R)"; else st="$(Y)plan$(R)"; fi; \
-		t=$$(grep -m1 '^# ' $$d/PLAN.md $$d/README.md 2>/dev/null | head -1 | sed 's/^[^#]*# //'); \
-		printf "  %-22s %b  %s\n" "$$s" "$$st" "$$t"; done
+		tag() { sed -n "s/.*\"$$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" $$d/game.json 2>/dev/null | head -1; }; \
+		crew=$$(tag crew); engine=$$(tag engine); \
+		if [ -n "$(CREW)" ] && [ "$$crew" != "$(CREW)" ]; then continue; fi; \
+		if [ -f $$d/Makefile ]; then st=playable; col="$(G_)"; else st=plan; col="$(Y)"; fi; \
+		t=$$(grep -hm1 '^# ' $$d/PLAN.md $$d/README.md 2>/dev/null | head -1 | sed 's/^# //'); \
+		printf "  %-22s %b%-9s%b %-12s %-8s %s\n" "$$s" "$$col" "$$st" "$(R)" "$${crew:--}" "$${engine:--}" "$$t"; done
 
 setup-tools: ## Download the pinned Godot binary into .tools/ and sync the Python venv
 	@mkdir -p .tools
@@ -35,7 +46,11 @@ setup-tools: ## Download the pinned Godot binary into .tools/ and sync the Pytho
 	@ln -sf Godot_v$(GODOT_VERSION)-stable_linux.x86_64 .tools/godot
 	@uv sync --quiet
 
-setup: setup-tools ## Shared tools, then set up every built game
+setup-web: ## Install the Three.js games' shared node_modules (pnpm, exact lockfile)
+	@command -v pnpm >/dev/null || { echo -e "$(Y)pnpm is missing: the Three.js games need Node and pnpm$(R)"; exit 1; }
+	@pnpm install --frozen-lockfile
+
+setup: setup-tools setup-web ## Shared tools (Godot, Python, web), then set up every built game
 	@for g in $(BUILT); do $(MAKE) --no-print-directory -C games/$$g setup; done
 
 start: ## Open the TV launcher (or play one game directly: make start G=<slug>)
@@ -45,8 +60,10 @@ start: ## Open the TV launcher (or play one game directly: make start G=<slug>)
 demo: ## Watch a game play itself (G=pixelpals)
 	@$(MAKE) --no-print-directory -C games/$(GAME_G) demo
 
-test: ## Run the tests of every built game, then the launcher's
-	@for g in $(BUILT); do echo -e "$(C)== $$g$(R)"; $(MAKE) --no-print-directory -C games/$$g test || exit 1; done
+test: ## Run every test: shared/web, every built game (JOBS at a time), then the launcher's
+	@echo -e "$(C)== shared/web$(R)"; pnpm exec vitest run shared/web
+	@printf '%s\n' $(BUILT) | xargs -P $(JOBS) -I{} sh -c 'out=$$($(MAKE) --no-print-directory -C games/{} test 2>&1); code=$$?; \
+		if [ $$code = 0 ]; then echo "== {}: ok"; else printf "== %s: FAILED\n%s\n" "{}" "$$out"; exit 1; fi'
 	@echo -e "$(C)== launcher$(R)"; $(MAKE) --no-print-directory -C launcher test
 
 shots: ## Capture every screen of a game (G=pixelpals)

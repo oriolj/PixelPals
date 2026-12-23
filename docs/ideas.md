@@ -42,6 +42,35 @@ Not for the kids' launcher, so it has no `games/` folder yet.
   repo. Depends on Oriol's answers to the plan's pending decisions. Nothing is
   built.
 
+## Second batch: a grown-up and two 5-year-olds (`grownup-5-5`)
+
+Oriol, 2026-12-23. The formula is in [../CLAUDE.md](../CLAUDE.md#tags).
+
+| # | Idea | Grown-up | Both 5-year-olds | Style | Status |
+|---|---|---|---|---|---|
+| 16 | **[Giant Snowball](../games/giant-snowball/PLAN.md)** | steers the heavy ball | a sled each: collect, jump, ring bells, decorate the snowman | low-poly 3D, Three.js | first version |
+| 17 | **[Block House](../games/block-house/PLAN.md)** | drives the crane and the lamp | mine, carry, bounce the pyjama zombies, pick half a creature each | blocks, original characters, Three.js | first version |
+| 18 | **[Sky Bridge](../games/sky-bridge/PLAN.md)** | pushes the treasure cart through wind and slopes | mine blocks and build the bridge in front of it | blocks, original characters, Three.js | first version |
+| 19 | **[Treasure Mine](../games/treasure-mine/PLAN.md)** | the cart and the winch | dig, find treasure, wake animals, ride the minecart | blocks, original characters, Three.js | first version |
+| 20 | **[Build a Beast](../games/build-a-beast/PLAN.md)** | works the crane | call a cube, grab it, throw it into the giant figure, ride it | blocks, original characters, Three.js | first version |
+| 21 | **[Block Giant](../games/block-giant/PLAN.md)** | the crane, then the giant's arms | build half of the giant each, then move one leg each | blocks, original characters, Three.js | first version |
+| 22 | **[Mecha Rex](../games/mecha-rex/PLAN.md)** | the mecha-dinosaur: walk, stomp, charge | one the missiles, one the laser | blocks, original mecha and city, Three.js | first version |
+
+## Target platforms
+
+Oriol, 2026-12-23: for later, not only the TV PC. Nothing here is built or tested.
+
+| Target | What it means for a game | Route |
+|---|---|---|
+| **Steam Deck** | up to 3 external pads when docked, one player handheld | [its own roadmap](#roadmap-play-on-the-steam-deck); web games also need a Chromium and Node there, or a packaged build |
+| **Game Boy-like handheld** (model to be confirmed) | one player, d-pad and a few buttons, small screen | depends on the model: a real Game Boy ROM, a Linux handheld that may run Godot, or an emulator device |
+| **Arduboy** | one player, 128x64 pixels, 1 bit, 2.5 KB of RAM, about 28 KB of program | its own tiny C++ games; nothing is shared but ideas |
+| **Meta Quest** | one player wears it; the others need a screen or a pad | Three.js with WebXR runs in its browser, so web games are the natural start |
+
+What this asks of new games today: keep the simulation pure and apart from the view, as Giant
+Snowball does, so a second view (VR, a small screen) can sit on the same rules. The handhelds are
+one-player machines, so they need their own designs, not ports of couch games.
+
 ## A path toward independence
 
 When the 5-year-old gets better, give them their own character with a tether
@@ -150,6 +179,9 @@ Work, in order:
   combo. The Deck has no keyboard, so the keyboard blocks don't apply when
   it's handheld; docked, up to three Bluetooth pads must join without the
   built-in controls taking a seat by themselves.
+- [ ] **Web games with two or more pads through Steam Input.** Chromium merges virtual pads that
+  share a sysfs path (measured with our own uinput pads, 2026-12-23), and Steam's may do the same.
+  If so, only one player's pad would work.
 - [ ] **A save-making game** (Paint Party, Submarine Safari) across an
   update: the save survives.
 - [ ] **Then `make deck-sync`**: rsync over ssh into `/home/deck/PixelPals`

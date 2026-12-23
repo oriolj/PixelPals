@@ -4,6 +4,22 @@ These need the couch, the kids, ears or real pads, which an agent cannot
 provide. Nothing is blocked; each playtest tunes the next iteration of
 that game.
 
+- [ ] **Which handheld is the "Game Boy-like" one?** Write its brand and model here. Only you have
+  it, and everything about making games for it (tools, screen, buttons) depends on the model.
+  Blocked: that row of [Target platforms](docs/ideas.md#target-platforms).
+- [ ] **Play Giant Snowball with two 5-year-olds and three real pads** (`make start G=giant-snowball`).
+  Agents tested it with virtual pads, a bot and captures only. Note: was the ball too hard or
+  too easy, did both children feel it was fair, did anybody get bored. Listen to the sound too.
+- [ ] **Play Mecha Rex** (`make start G=mecha-rex`) with two 5-year-olds: does it feel good to smash,
+  can each child tell which target is theirs, is 5 minutes right, and how does it sound? Only you
+  can judge it on the couch with real pads; nobody has played it yet.
+- [ ] **Play the five block games** with two 5-year-olds (`make start G=<slug>`: `block-house`,
+  `sky-bridge`, `treasure-mine`, `build-a-beast`, `block-giant`). Agents tested them with virtual
+  pads, bots and captures only. Note for each: did the children understand it without being told,
+  did they find their own character, was it too long, is the sound pleasant or tiring. Then say
+  which ones are worth improving.
+- [ ] **Ask the children for names and colours** for the two heroes, now called Tilda and Bolt.
+  Optional: the games work as they are.
 - [ ] **Answer the pending decisions in the
   [Anywhere Circuit plan](docs/plans/anywhere-circuit.md)**, at the end of the
   file. They are yours because they set the game's home, audience and scope.

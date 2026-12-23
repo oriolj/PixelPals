@@ -1,8 +1,10 @@
 # Couch co-op games
 
-Games for a grown-up plus a 5-year-old and a 2-year-old on one screen.
-Nobody can lose, there is no text, and the toddler's any-button is always a
-good thing.
+Games on one screen for a grown-up and small children. Nobody can lose and there is no text.
+There are two batches, tagged in each `game.json` and on each launcher card:
+
+- **Grown-up + 5 + 2** (`grownup-5-2`): the toddler's any-button is always a good thing.
+- **Grown-up + 5 + 5** (`grownup-5-5`): two 5-year-olds with the same job and the same power.
 
 ## Play on the TV
 
@@ -21,7 +23,7 @@ make launcher         # the game picker, fullscreen: any pad or the keyboard dri
 ## Everything else
 
 ```
-make setup            # once: Godot 4.7.2 + Python venv, then each playable game
+make setup            # once: Godot 4.7.2, Python venv, Node packages, then each playable game
 make list             # every game: playable or plan
 make start            # the TV launcher (or one game: make start G=<slug>)
 make demo             # watch it play itself
@@ -46,6 +48,18 @@ make test             # tests of every playable game
 | [Space Mission](games/space-mission/README.md): ISS, Shuttle, Mars landing and rover | playable |
 | [Where Are Greyssie and Kira?](games/greyssie-and-kira/PLAN.md): find our two grey cats around the house | plan |
 | [Pony Trails](games/pony-trails/PLAN.md): groom, ride the trail with a foal, horse show | plan |
+
+For a grown-up and two 5-year-olds (`grownup-5-5`):
+
+| Game | Status |
+|---|---|
+| [Giant Snowball](games/giant-snowball/README.md): roll three snowballs, build a snowman (Three.js) | playable |
+| [Block House](games/block-house/README.md): Mine blocks by day, watch them grow into a house, a tower and a castle, and by night bounce the silly pyjama zombies who only want to join the party (Three.js) | playable |
+| [Sky Bridge](games/sky-bridge/README.md): Mine blocks on floating islands, build the bridge, and push the treasure across to a castle in the sky (Three.js) | playable |
+| [Treasure Mine](games/treasure-mine/README.md): Dig down through a mountain, wake the animals that sleep in it, and ride a wild minecart home with all the treasure (Three.js) | playable |
+| [Build a Beast](games/build-a-beast/README.md): Build a giant see-through animal or machine block by block until it wakes up, then ride it (Three.js) | playable |
+| [Block Giant](games/block-giant/README.md): Build a giant robot out of blocks, half each, then drive it together: one leg each, and the arms for the grown-up (Three.js) | playable |
+| [Mecha Rex](games/mecha-rex/README.md): Smash a toy block city by sunset or midnight: the grown-up drives the mecha-dinosaur, one child fires missiles, the other the laser (Three.js) | playable |
 
 Point-and-click adventures, which the whole family plays together with one
 pointer, live in [adventures/](adventures/README.md).

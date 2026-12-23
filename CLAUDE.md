@@ -1,6 +1,7 @@
 # Couch co-op games (monorepo)
 
-Games that Oriol plays on the couch with his kids, aged 5 and 2. They run on a
+Games that Oriol plays on the couch with his kids, aged 5 and 2, and since
+2026-12-23 a second batch for a grown-up and two 5-year-olds. They run on a
 Linux PC on the TV with up to 3 pads, or keyboard only. The repo is
 [oriolj/PixelPals](https://github.com/oriolj/PixelPals) (**public** since 2026-09-27), named
 after its first game. It is personal (oriolj) scope. There is no deploy and
@@ -19,13 +20,17 @@ every new lesson back into it in the same turn.
 Makefile              shared tools + forwarding: make start (launcher) / make start G=<slug>, make test (all), make list
 .tools/               pinned Godot binary (gitignored; make setup-tools)
 pyproject.toml        one uv venv for every game's Python tools (Pillow, numpy)
+package.json          one node_modules for every Three.js game (make setup-web)
 shared/
   godot/autoload/     players.gd (seats + input + the Back+Start quit combo), art.gd (sprite loader), sfx.gd (sound)
   tools/shots.py      frame-capture inspection sheet
+  web/                the same blocks for Three.js games: input, audio, TV host, capture tools
 games/<slug>/         one game each
   PLAN.md             the plan (every game except the first, pixelpals, has one; built games keep it as history)
   CLAUDE.md, AGENTS.md -> CLAUDE.md, README.md, Makefile   (built games)
-  game/               the Godot project (project.godot at its root)
+  game.json           the tags: crew and engine (see Tags)
+  game/               a Godot game (project.godot at its root), or
+  web/                a Three.js game (index.html at its root)
   cover.png           the launcher's card image (made by make covers; committed)
   art_src/, tools/    the game's own art sources and generators
 adventures/           point-and-click adventures the family plays together (not couch co-op;
@@ -38,15 +43,38 @@ USER_TODO.md          what only Oriol can do (playtests, listening, pads)
 
 To see which games are playable and which are plans, run `make list`.
 
+## Tags
+
+Every game has a `game.json` with two tags. The launcher shows and filters by crew; `make list`
+shows both.
+
+| tag | values |
+|---|---|
+| `crew` | `grownup-5-2`: grown-up + 5-year-old + 2-year-old (the PixelPals formula below) |
+| | `grownup-5-5`: grown-up + two 5-year-olds |
+| `engine` | `godot` or `threejs` |
+
+**The `grownup-5-5` formula.** The grown-up still has the hard input. The two children have the
+SAME job with the same power, colour-coded, with equal numbers of everything: they compare. They
+get a stick with full direction and one button, their own character on a tether, and moments that
+need both of them. No separate scores, no competition for the same thing. No game over, no text.
+
 ## Rules for every game
 
-- **The PixelPals formula.** The adult has the hard input. The 5-year-old
+
+- **The PixelPals formula** (`grownup-5-2`). The adult has the hard input. The 5-year-old
   gets 1–2 buttons and at most 4 directions, with assists. The 2-year-old's
   ANY button always does something delightful and never hurts the run.
   There is no game over, no text in the UI, and a session lasts 3–10 minutes.
 - **Keyboard-only must always be playable**, with pads and keyboard mixable.
   Use the shared blocks: kb:0 = WASD + Shift, kb:1 = arrows + Enter, kb:2 =
-  Space and every other key.
+  Space and every other key (in web games also I J K L to steer).
+- **Engine: Godot for pixel art, Three.js for new 3D games** (trial since
+  2026-12-23, first game [Giant Snowball](games/giant-snowball/CLAUDE.md)). A web game
+  has a pure simulation, a view and a typed contract between them, runs offline, and
+  plays on the TV through `shared/web/host/play.mjs`. The Godot rules below are for Godot games.
+- **Pads always work.** Test with real virtual pads (`make -C games/giant-snowball pads`),
+  not only scripted input. A browser shows a pad only after its first button press.
 - **Godot 4.7 with GDScript**, pinned in the root Makefile. No Godot 3 APIs.
   Build nodes in code, and keep `.tscn` files to tiny shells.
 - **Shared code lives in `shared/` and is symlinked into each game** (Godot
