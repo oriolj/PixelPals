@@ -9,6 +9,7 @@ var spawned: Array = []
 var alive := {}
 var next_pid := 100
 var dir := ""
+var code := 0
 
 
 func _spawn(path: String, args: PackedStringArray) -> int:
@@ -32,6 +33,8 @@ func before_each() -> void:
 	runner.godot = "/repo/.tools/godot"
 	runner.spawn = _spawn
 	runner.is_alive = _alive
+	runner.exit_code = func(_p): return code
+	code = 0
 	add_child_autofree(runner)
 
 
@@ -110,3 +113,69 @@ func test_failed_spawn_returns_to_idle() -> void:
 	assert_false(runner.request_launch(_entry()))
 	assert_signal_emitted(runner, "failed")
 	assert_false(runner.busy())
+
+
+# ------------------------------------------------------------ Three.js games
+
+func _web_root(files: Array) -> String:
+	var r := OS.get_user_data_dir().path_join("runner_fixture/web_root")
+	OS.execute("rm", ["-rf", r])
+	for f: String in files:
+		DirAccess.make_dir_recursive_absolute(r.path_join(f).get_base_dir())
+		FileAccess.open(r.path_join(f), FileAccess.WRITE).close()
+	runner.root = r
+	runner.node = "/usr/bin/node"
+	return r
+
+
+func _web_entry() -> Dictionary:
+	return {"slug": "roll", "title": "Roll", "playable": true, "engine": "threejs", "game_dir": "/none"}
+
+
+const WEB_FILES := ["shared/web/host/play.mjs"]
+
+
+func test_web_launch_runs_the_node_host_without_an_import() -> void:
+	var r := _web_root(WEB_FILES)
+	assert_true(runner.request_launch(_web_entry()))
+	assert_eq(runner.state, Runner.State.RUNNING)
+	assert_eq(spawned, [["/usr/bin/node", PackedStringArray([r.path_join("shared/web/host/play.mjs"), "roll"])]])
+	assert_false(runner.request_launch(_web_entry()), "no double launch while it builds")
+	assert_eq(spawned.size(), 1)
+
+
+func test_web_args_windowed_and_extra() -> void:
+	assert_eq(Runner.web_args("/r", "roll", false, PackedStringArray(["--quit-after-seconds=3"])),
+		PackedStringArray(["/r/shared/web/host/play.mjs", "roll", "--windowed", "--quit-after-seconds=3"]))
+
+
+func test_web_exit_code_tells_a_quit_from_a_failure() -> void:
+	_web_root(WEB_FILES)
+	watch_signals(runner)
+	runner.request_launch(_web_entry())
+	alive.clear()
+	runner.check()
+	assert_signal_emit_count(runner, "finished", 1)
+	runner.request_launch(_web_entry())
+	alive.clear()
+	code = 1
+	runner.check()
+	assert_signal_emit_count(runner, "finished", 1)
+	assert_signal_emit_count(runner, "failed", 1)
+	assert_false(runner.busy())
+
+
+func test_web_without_its_host_fails_gracefully() -> void:
+	watch_signals(runner)
+	_web_root([])
+	assert_false(runner.request_launch(_web_entry()))
+	assert_signal_emit_count(runner, "failed", 1)
+	assert_eq(spawned.size(), 0)
+	assert_false(runner.busy())
+
+
+func test_find_node_in_path_then_in_the_home_newest_first() -> void:
+	var h := _web_root(["bin/node", ".nvm/versions/node/v9.1.0/bin/node", ".nvm/versions/node/v22.3.0/bin/node"])
+	assert_eq(Runner.find_node(h.path_join("nope") + ":" + h.path_join("bin"), h), h.path_join("bin/node"))
+	assert_eq(Runner.find_node("", h, []), h.path_join(".nvm/versions/node/v22.3.0/bin/node"))
+	assert_eq(Runner.find_node("", "", []), "", "no node anywhere")

@@ -7,7 +7,7 @@ extends Control
 ##
 ## Command-line (after `--`), for development, captures and tests:
 ##   --root=<abs>            repo root (default: two levels above this project)
-##   --demo=browse           scripted navigation for frame captures
+##   --demo=browse|filter|soon|power  scripted navigation for frame captures
 ##   --select=<slug|power>   start with that card selected
 ##   --autolaunch=<slug>     select that game and press A (scripted) after 1.5 s
 ##   --game-arg=<arg>        passed to the game after "--" (repeatable)
@@ -15,7 +15,8 @@ extends Control
 ##   --quit-after-return=<s> quit s seconds after a game came back (tests)
 ##   --quit-after-seconds=<s> quit after s seconds
 ##   --shot-dir=<abs>        save a PNG at launch / running / returned
-##   --prefs=<path>          recently-played file (default user://launcher.cfg)
+##   --filter=<all|crew>     start with that crew filter
+##   --prefs=<path>          recently-played and filter file (default user://launcher.cfg)
 ##   --mute                  no sound
 
 const Pal := preload("res://scripts/palette.gd")
@@ -24,6 +25,8 @@ const Carousel := preload("res://scripts/carousel.gd")
 const Runner := preload("res://scripts/runner.gd")
 const Card := preload("res://scripts/card.gd")
 const Background := preload("res://scripts/background.gd")
+const Crews := preload("res://scripts/crews.gd")
+const CrewBadge := preload("res://scripts/crew_badge.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 
 const CENTER := Vector2(960, 470)
@@ -37,15 +40,22 @@ const POWER_HOLD := 2.0
 const RECENT_MAX := 5
 
 var root_dir := ""
+## One card per game plus the power card; each knows its `entry`.
+var all_cards: Array = []
+## The ones that pass the crew filter, which the carousel shows.
 var games: Array[Dictionary] = []
 var cards: Array = []
+var filters: Array[String] = []
+var filter := Crews.ALL
 var carousel: Carousel
 var runner: Runner
 var font: Font
 var bg: Background
+var _card_holder: Control
 var bubbles: Bubbles
 
 var _pitch: Label
+var _filter_badge: CrewBadge
 var _hint: HBoxContainer
 var _hint_power: HBoxContainer
 var _header: Control
@@ -59,6 +69,7 @@ var _game_args: PackedStringArray = []
 
 var _held_dir := {}     # device -> -1/0/1
 var _held_time := {}    # device -> seconds held
+var _held_vert := {}    # device -> -1/0/1
 var _kb_confirm_prev := false
 var _need_release := false
 var _power_hold := 0.0
@@ -68,6 +79,8 @@ var _zoom_tween: Tween
 var _mode := "browse"   # browse | launching | waiting | returning | off
 var _pitch_for := -1
 var _pitch_fade := 1.0   # tweened on selection change; shown as _pitch_fade * (1 - _zoom)
+var _filter_in := 1.0    # 0..1: the row slides in after a filter change
+var _filter_dir := 1
 var _shot_dir := ""
 
 
@@ -91,10 +104,11 @@ func _ready() -> void:
 
 	runner = Runner.new()
 	runner.name = "Runner"
+	runner.root = root_dir
 	runner.godot = root_dir.path_join(".tools/godot")
 	runner.fullscreen = not _args.has("windowed-games")
 	runner.game_args = _game_args
-	runner.importing.connect(_on_importing)
+	runner.importing.connect(_show_getting_ready)
 	runner.started.connect(_on_started)
 	runner.finished.connect(_on_finished)
 	runner.failed.connect(_on_failed)
@@ -102,9 +116,10 @@ func _ready() -> void:
 
 	_build_header()
 	_load_prefs()
-	games = Catalog.order(Catalog.discover(root_dir), _recent)
-	print("launcher: %d games under %s" % [games.size(), root_dir.path_join("games")])
-	_build_cards()
+	var all_games := Catalog.order(Catalog.discover(root_dir), _recent)
+	print("launcher: %d games under %s" % [all_games.size(), root_dir.path_join("games")])
+	filters = Crews.filters_for(all_games)
+	_build_cards(all_games)
 	_build_footer()
 	_fade = ColorRect.new()
 	_fade.color = Color(Pal.NIGHT, 0.0)
@@ -112,11 +127,10 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade)
 
-	var start := 0
+	_apply_filter(_args.get("filter", filter))
 	var want: String = _args.get("select", _args.get("autolaunch", ""))
 	if want != "":
-		start = maxi(0, _index_of(want))
-	carousel.select(start)
+		select_slug(want)
 	_layout(0.0)
 	Sfx.music("music_menu")
 	if _args.has("quit-after-seconds"):
@@ -166,6 +180,9 @@ func _build_header() -> void:
 	t.position = Vector2(92, 6)
 	_header.add_child(t)
 
+	_filter_badge = CrewBadge.new()
+	add_child(_filter_badge)
+
 	bubbles = Bubbles.new()
 	bubbles.position = Vector2(1920 - 72 - 600, 44)
 	bubbles.size = Vector2(600, 90)
@@ -183,23 +200,21 @@ func _icon_texture() -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-func _build_cards() -> void:
-	var entries: Array[Dictionary] = games.duplicate()
+func _build_cards(entries: Array[Dictionary]) -> void:
 	entries.append({"kind": "power", "slug": "power", "title": "Turn off",
 		"pitch": "Hold A for two seconds to close the launcher.", "playable": false})
-	games = entries
-	carousel = Carousel.new(games.size())
 	var holder := Control.new()
 	holder.name = "Cards"
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
-	for i in games.size():
+	_card_holder = holder
+	for i in entries.size():
 		var c := Card.new()
-		c.setup(games[i], font)
-		if i == 0 and _recent.size() > 0 and games[i].get("slug", "") == _recent[0]:
+		c.setup(entries[i], font)
+		if i == 0 and _recent.size() > 0 and entries[i].get("slug", "") == _recent[0]:
 			c.set_recent(true)
 		holder.add_child(c)
-		cards.append(c)
+		all_cards.append(c)
 
 
 func _build_footer() -> void:
@@ -212,14 +227,18 @@ func _build_footer() -> void:
 	_pitch.add_theme_color_override("font_outline_color", Color(Pal.NIGHT, 0.8))
 	add_child(_pitch)
 
-	_hint = _hint_row([["◀ ▶", "Choose"], ["A", "Play"], ["Back + Start", "Leave a game"]])
-	_hint_power = _hint_row([["◀ ▶", "Choose"], ["Hold A", "Turn off"]])
+	var choose := [["◀ ▶", "Choose"]]
+	if filters.size() > 1:
+		choose.append(["▲ ▼", "Who plays"])
+	_hint = _hint_row(choose + [["A", "Play"], ["Back + Start", "Leave a game"]])
+	_hint_power = _hint_row(choose + [["Hold A", "Turn off"]])
 	_hint_power.visible = false
 
 	_status = _label("", 40, Pal.YELLOW)
 	_status.position = Vector2(0, 930)
 	_status.size = Vector2(1920, 60)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.z_index = 200  # above the zoomed card (z 150), or nobody sees it
 	_status.add_theme_constant_override("outline_size", 10)
 	_status.add_theme_color_override("font_outline_color", Pal.NIGHT)
 	add_child(_status)
@@ -287,14 +306,16 @@ func _layout(_delta: float) -> void:
 			var z := _ease(_zoom)
 			s = lerpf(s, 2.9, z)
 			y = lerpf(y, 540.0 + 60.0 * z, z)
+		y += _filter_dir * 70.0 * (1.0 - _filter_in)
 		c.scale = Vector2(s, s)
 		c.position = Vector2(x, y) - Card.SIZE / 2
 		c.focus = focus
 		c.z_index = 100 - int(a * 10.0) + (50 if i == sel else 0)
 		c.visible = absf(x - CENTER.x) < 1500.0
-		c.modulate.a = 1.0 if i == sel else 1.0 - _zoom
+		c.modulate.a = (1.0 if i == sel else 1.0 - _zoom) * _filter_in
 	_header.modulate.a = 1.0 - _zoom
 	bubbles.modulate.a = 1.0 - _zoom
+	_filter_badge.modulate.a = 1.0 - _zoom
 	_hint.modulate.a = 1.0 - _zoom
 	_hint_power.modulate.a = 1.0 - _zoom
 	bg.dim = _zoom * 0.6
@@ -324,6 +345,7 @@ func _read_input(delta: float) -> void:
 			return
 		_need_release = false
 	var step := 0
+	var turn := 0
 	var pressed_a := false
 	var holding_a := false
 	for d in Players.all_devices():
@@ -334,6 +356,12 @@ func _read_input(delta: float) -> void:
 		var dir := 0
 		if absf(v.x) > 0.5 and absf(v.x) >= absf(v.y):
 			dir = int(signf(v.x))
+		var vert := 0
+		if absf(v.y) > 0.6 and absf(v.y) > absf(v.x):
+			vert = int(signf(v.y))
+		if vert != 0 and vert != _held_vert.get(d, 0):
+			turn = vert
+		_held_vert[d] = vert
 		var prev: int = _held_dir.get(d, 0)
 		if dir != 0 and dir != prev:
 			step = dir
@@ -359,6 +387,8 @@ func _read_input(delta: float) -> void:
 	_kb_confirm_prev = kb_confirm
 	holding_a = holding_a or kb_confirm
 
+	if turn != 0:
+		cycle_filter(turn)
 	if step != 0:
 		move(step)
 	var sel := carousel.index()
@@ -382,7 +412,48 @@ func move(dir: int) -> void:
 	Sfx.play("move", 1.0 + 0.04 * (carousel.index() % 3), -2.0)
 
 
+## Down / up: the next / previous crew filter, remembered for next time.
+func cycle_filter(dir: int) -> void:
+	if filters.size() < 2:
+		return
+	_reset_power()
+	_filter_dir = dir
+	_apply_filter(Crews.next_filter(filters, filter, dir))
+	_save_prefs()
+	Sfx.play("move", 1.25 + 0.12 * filters.find(filter), -2.0)
+	_filter_in = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "_filter_in", 1.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Show only the cards of `f`. The selected card stays selected when it is
+## still there; otherwise the first card is.
+func _apply_filter(f: String) -> void:
+	filter = f if filters.has(f) else Crews.ALL
+	var keep: String = games[carousel.index()].slug if carousel else ""
+	games = []
+	cards = []
+	for c in all_cards:
+		if Crews.passes(c.entry, filter):
+			games.append(c.entry)
+			cards.append(c)
+		else:
+			c.visible = false
+	carousel = Carousel.new(games.size())
+	carousel.select(maxi(0, _index_of(keep)))
+	_pitch_for = -1
+	var shown: Array[String] = [filter]
+	if filter == Crews.ALL:
+		shown = filters.slice(1)
+	_filter_badge.setup(shown, 84.0, true)
+	_filter_badge.position = Vector2((1920 - _filter_badge.size.x) / 2.0, 14)
+	_filter_badge.visible = filters.size() > 1
+
+
+## Select a game by name, dropping a filter that hides it.
 func select_slug(slug: String) -> void:
+	if _index_of(slug) < 0:
+		_apply_filter(Crews.ALL)
 	var i := _index_of(slug)
 	if i >= 0:
 		carousel.select(i)
@@ -414,7 +485,7 @@ func _update_power(holding: bool, delta: float) -> void:
 func _reset_power() -> void:
 	_power_hold = 0.0
 	_power_ticks = 0
-	for c in cards:
+	for c in all_cards:
 		c.hold = 0.0
 
 
@@ -448,19 +519,40 @@ func activate() -> void:
 
 func _after_zoom(e: Dictionary) -> void:
 	await _snap("launch")
-	if not runner.request_launch(e):
+	# A failed launch has already come back through _on_failed.
+	if not runner.request_launch(e) and _mode == "launching":
 		_come_back()
 
 
-func _on_importing(e: Dictionary) -> void:
+func _show_getting_ready(e: Dictionary) -> void:
 	_status.text = "Getting %s ready…" % e.title
 	cards[carousel.index()].show_spinner(true)
 
 
-func _on_started(_e: Dictionary, _pid: int) -> void:
-	_mode = "waiting"
+func _hide_getting_ready() -> void:
 	_status.text = ""
 	cards[carousel.index()].show_spinner(false)
+
+
+func _notification(what: int) -> void:
+	# The game's window took over: stop animating underneath it.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _mode == "waiting":
+		_hide_getting_ready()
+		_set_animated(false)
+
+
+## The sky and the cards redraw every frame, on the GPU the game needs.
+func _set_animated(on: bool) -> void:
+	bg.set_process(on)
+	_card_holder.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+
+
+func _on_started(e: Dictionary, _pid: int) -> void:
+	_mode = "waiting"
+	if Runner.is_web(e):
+		_show_getting_ready(e)  # it may build for seconds before its window opens
+	else:
+		_hide_getting_ready()
 	Sfx.stop_music()
 	# Stay underneath the game quietly: slow redraws, no sound, no input.
 	OS.low_processor_usage_mode = true
@@ -474,14 +566,14 @@ func _on_finished(e: Dictionary) -> void:
 
 
 func _on_failed(_e: Dictionary, reason: String) -> void:
-	_status.text = ""
-	cards[carousel.index()].show_spinner(false)
 	Sfx.play("bonk")
 	print("launcher: launch failed: %s" % reason)
 	_come_back()
 
 
 func _come_back() -> void:
+	_hide_getting_ready()
+	_set_animated(true)
 	OS.low_processor_usage_mode = false
 	Engine.max_fps = 0
 	_mode = "returning"
@@ -492,6 +584,7 @@ func _come_back() -> void:
 	_tween_zoom(0.0, 0.6)
 	_need_release = true
 	_held_dir.clear()
+	_held_vert.clear()
 	get_tree().create_timer(0.65).timeout.connect(_back_to_browse)
 
 
@@ -528,18 +621,24 @@ func _snap(tag: String) -> void:
 	print("launcher: shot %s" % tag)
 
 
-# ------------------------------------------------------------------ recently played
+# ------------------------------------------------------------------ prefs: recently played, filter
 
 func _load_prefs() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(_prefs_path) == OK:
 		_recent = cf.get_value("launcher", "recent", [])
+		filter = str(cf.get_value("launcher", "filter", Crews.ALL))
 
 
 func _remember(slug: String) -> void:
 	_recent.erase(slug)
 	_recent.push_front(slug)
 	_recent = _recent.slice(0, RECENT_MAX)
+	_save_prefs()
+
+
+func _save_prefs() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("launcher", "recent", _recent)
+	cf.set_value("launcher", "filter", filter)
 	cf.save(_prefs_path)

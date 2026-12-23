@@ -31,6 +31,17 @@ func test_offsets_wrap_around_the_selection() -> void:
 	assert_eq(c.offset(5), -1.0, "the last card sits left of the first")
 
 
+func test_a_short_row_lies_flat_and_still_wraps() -> void:
+	var c := Carousel.new(2)
+	assert_eq(c.offset(1), 1.0)
+	assert_eq(c.step(1), 1)
+	c.update(10.0)
+	assert_eq([c.offset(0), c.offset(1)], [-1.0, 0.0])
+	assert_eq(c.step(1), 0, "past the end: back to the first")
+	c.update(10.0)
+	assert_eq(c.offset(1), 1.0)
+
+
 func test_scroll_eases_to_the_target() -> void:
 	var c := Carousel.new(6)
 	c.step(1)

@@ -5,12 +5,18 @@ extends RefCounted
 ## `target` is an unbounded float that moves by whole steps; `scroll` eases
 ## toward it every frame, so quick repeated presses stay smooth. A card's
 ## on-screen offset is its wrapped distance from `scroll`, in cards.
+##
+## A short row (a filter can leave two cards) does not loop on screen, because
+## a card would be seen jumping from one side to the other: it lies flat, and
+## stepping past an end slides back to the other one.
 
 var count := 0
 var target := 0.0
 var scroll := 0.0
 
 const EASE := 11.0
+## Fewer cards than this and the wrap point would be on screen.
+const LOOP_MIN := 5
 
 
 func _init(n := 0) -> void:
@@ -22,8 +28,10 @@ func index() -> int:
 
 
 func step(dir: int) -> int:
-	if count > 0:
+	if count >= LOOP_MIN:
 		target += dir
+	elif count > 0:
+		target = float(posmod(roundi(target) + dir, count))
 	return index()
 
 
@@ -45,5 +53,7 @@ func update(delta: float) -> void:
 func offset(i: int) -> float:
 	if count <= 0:
 		return 0.0
+	if count < LOOP_MIN:
+		return float(i) - scroll
 	var o := fposmod(float(i) - scroll + count / 2.0, float(count)) - count / 2.0
 	return o

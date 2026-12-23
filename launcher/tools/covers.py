@@ -3,9 +3,9 @@
 Run from the repo root: `make covers` (or `uv run python launcher/tools/covers.py [--only a,b]`).
 
 For each game it runs the game's own demo capture (`make -C games/<slug> shot
-SHOT_SCREEN=<screen> SHOT_SECONDS=<n>`, xvfb, fixed 30 fps, so the frames are
-reproducible), takes one frame and saves it as the cover at the game's native
-capture resolution (320x180 / 480x270 pixel games, 1280x720 vector games),
+SHOT_SCREEN=<screen> SHOT_SECONDS=<n>`: xvfb and a fixed 30 fps for Godot games,
+Chromium for Three.js ones), takes one frame and saves it as the cover at the game's native
+capture resolution (320x180 / 480x270 pixel games, 1280x720 vector and Three.js games),
 16:9. The frame per game was CHOSEN BY LOOKING at the capture sheets
 (2026-09-27): see PICKS. A game without a pick (a new game) uses its
 Makefile's SHOT_SCREEN and the most colourful frame of the second half of the
@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import time
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -49,11 +50,16 @@ PICKS: dict[str, tuple[str, int, int, tuple[int, int, int] | None]] = {
 }
 
 
+def is_playable(game: Path) -> bool:
+    return (game / "game" / "project.godot").exists() or (game / "web" / "index.html").exists()
+
+
 def committed_games() -> list[str]:
+    """Playable games (Godot game/ or Three.js web/) whose Makefile is in git."""
     out = subprocess.run(["git", "ls-files", "games/*/Makefile"], cwd=ROOT, capture_output=True, text=True,
                          check=True).stdout.split()
     slugs = [p.split("/")[1] for p in out]
-    return [s for s in slugs if (GAMES / s / "game" / "project.godot").exists()]
+    return [s for s in slugs if is_playable(GAMES / s)]
 
 
 def default_screen(slug: str) -> str:
@@ -91,11 +97,14 @@ def make_cover(slug: str) -> tuple[str, str]:
     if seconds:
         cmd.append(f"SHOT_SECONDS={seconds}")
     frames: list[Path] = []
+    shots = GAMES / slug / "shots" / screen
     for _attempt in range(3):
+        started = time.time()
         # Parallel `xvfb-run -a` can race for a display and cut a capture
         # short; a capture shorter than the picked frame is simply retried.
-        subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-        frames = sorted((GAMES / slug / "shots" / screen).glob("f*.png"))
+        ok = subprocess.run(cmd, capture_output=True, text=True, timeout=900).returncode == 0
+        # Never a frame left over from an earlier capture.
+        frames = sorted(p for p in shots.glob("f*.png") if ok and p.stat().st_mtime >= started - 1)
         if frames and len(frames) > index:
             break
     if not frames:

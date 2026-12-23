@@ -6,6 +6,8 @@ GAME          := game
 SHOT_SECONDS  ?= 7
 SHOT_DEMO     ?= browse
 SHOT_ARGS     ?=
+# Captures use xvfb when it is installed, else a window on the current desktop.
+XVFB          := $(if $(shell command -v xvfb-run),xvfb-run -a -s "-screen 0 1920x1080x24")
 
 C  := \033[36m
 G  := \033[32m
@@ -44,23 +46,23 @@ icon: ## Draw the launcher icon (game/icon.png, also the desktop icon)
 
 assets: sfx icon ## Rebuild the generated sounds and icon
 
-shot: ensure-import ## Capture 1080p frames under xvfb (SHOT_DEMO=browse|soon|power, SHOT_ARGS="--root=..") -> shots/<demo>/
+shot: ensure-import ## Capture 1080p frames, under xvfb or in a window (SHOT_DEMO=browse|filter|soon|power, SHOT_ARGS="--root=..") -> shots/<demo>/
 	@command rm -rf shots/$(SHOT_DEMO) && mkdir -p shots/$(SHOT_DEMO)
-	@xvfb-run -a -s "-screen 0 1920x1080x24" $(GODOT) --path $(GAME) --resolution 1920x1080 \
+	@$(XVFB) $(GODOT) --path $(GAME) --resolution 1920x1080 \
 		--write-movie $(CURDIR)/shots/$(SHOT_DEMO)/f.png --fixed-fps 30 --quit-after $$(( $(SHOT_SECONDS) * 30 )) \
 		-- --demo=$(SHOT_DEMO) --mute --prefs=$(CURDIR)/shots/prefs.cfg $(SHOT_ARGS) >/dev/null 2>&1 || true
 	@uv run --quiet python $(ROOT)/shared/tools/shots.py shots/$(SHOT_DEMO) --count 4 --scale 1
 	@echo -e "$(G)shots/$(SHOT_DEMO)/sheet.png$(R)"
 
 shots: ## Capture every demo
-	@for s in browse soon power; do $(MAKE) --no-print-directory shot SHOT_DEMO=$$s; done
+	@for s in browse filter soon power; do $(MAKE) --no-print-directory shot SHOT_DEMO=$$s; done
 
-launch-test: ensure-import ## Real launch under xvfb: start PixelPals, let it quit after 3 s, check the launcher restores
+launch-test: ensure-import ## Real launch: start PixelPals, let it quit after 3 s, check the launcher restores
 	@command rm -rf shots/launch && mkdir -p shots/launch
-	@timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" $(GODOT) --path $(GAME) --resolution 1920x1080 \
+	@timeout 120 $(XVFB) $(GODOT) --path $(GAME) --resolution 1920x1080 \
 		-- --autolaunch=pixelpals --game-arg=--quit-after-seconds=3 --quit-after-return=1.5 --mute \
 		--prefs=$(CURDIR)/shots/launch/prefs.cfg --shot-dir=$(CURDIR)/shots/launch 2>&1 | grep '^launcher:' | tee shots/launch/log.txt
-	@grep -q 'launcher: restored, selected pixelpals' shots/launch/log.txt && echo -e "$(G)launch test OK$(R)" || { echo -e "$(Y)launch test FAILED$(R)"; exit 1; }
+	@grep -q 'launcher: welcome back from pixelpals' shots/launch/log.txt && grep -q 'launcher: restored, selected pixelpals' shots/launch/log.txt && echo -e "$(G)launch test OK$(R)" || { echo -e "$(Y)launch test FAILED$(R)"; exit 1; }
 
 clean: ## Remove captures
 	@command rm -rf shots

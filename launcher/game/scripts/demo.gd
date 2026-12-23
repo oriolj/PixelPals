@@ -5,6 +5,7 @@ extends Node
 ##
 ##   --demo=browse         right, right, right, left, a pause on each card
 ##   --demo=soon           browse to the first coming-soon card and press A
+##   --demo=filter         down, down, down: each crew filter in turn, then All
 ##   --demo=power          select the power card and hold A (no quit: stops at 90 %)
 ##   --autolaunch=<slug>   select <slug>, then press A once
 
@@ -30,8 +31,11 @@ func start(main: Node, args: Dictionary) -> void:
 		for i in main.games.size():
 			if not main.games[i].get("playable", true) and main.games[i].get("kind", "") != "power":
 				main.carousel.select(i)
+				_press(1.5, "a")  # only on a coming-soon card: a playable one would launch
 				break
-		_press(1.5, "a")
+	elif mode == "filter":
+		for i in 3:
+			_tap(1.5 + 2.0 * i, Vector2(0, 1))
 	elif mode == "power":
 		main.select_slug("power")
 		_steps.append([1.0, {"a": true}])

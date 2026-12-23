@@ -5,12 +5,14 @@ extends Control
 ## with a ribbon; the power card draws a power symbol and a hold ring.
 
 const Pal := preload("res://scripts/palette.gd")
+const CrewBadge := preload("res://scripts/crew_badge.gd")
 
 const COVER := Vector2(640, 360)
 const PAD := 18.0
 const TITLE_H := 112.0
 const SIZE := Vector2(COVER.x + PAD * 2, COVER.y + PAD * 2 + TITLE_H)
 const RADIUS := 30
+const CREW_H := 92.0
 ## Pixel-art covers (native width up to this) are pre-scaled with nearest
 ## filtering by a whole factor, then drawn with mipmapped linear filtering:
 ## sharp pixels at the focused size (exactly 2x for 320x180), no shimmer when small.
@@ -48,6 +50,7 @@ var _panel: Panel
 var _cover: TextureRect
 var _mat: ShaderMaterial
 var _title: Label
+var _crew: CrewBadge
 var _pulse := 0.0
 var _spinner: Control
 var _power_icon: Control
@@ -129,6 +132,13 @@ func setup(e: Dictionary, font: Font) -> void:
 	if kind == "soon":
 		_mat.set_shader_parameter("grey", 1.0)
 		_add_badge("Coming soon", Pal.ORANGE, Pal.NIGHT, Vector2(COVER.x + PAD - 16, PAD + 16), true)
+	if kind != "power" and entry.get("crew", "") != "":
+		# Bottom left of the cover: the two text badges use the top corners.
+		_crew = CrewBadge.new()
+		var shown: Array[String] = [entry.crew]
+		_crew.setup(shown, CREW_H)
+		_crew.position = Vector2(PAD + 14, PAD + COVER.y - CREW_H - 14)
+		add_child(_crew)
 	queue_redraw()
 
 

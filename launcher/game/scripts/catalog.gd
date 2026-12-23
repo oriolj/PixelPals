@@ -1,17 +1,22 @@
 extends RefCounted
 ## Game discovery: every games/<slug>/ of the monorepo becomes one entry.
 ##
-##   playable     games/<slug>/game/project.godot exists
-##   coming soon  no game/project.godot, but a PLAN.md (shown greyed)
+##   playable     games/<slug>/game/project.godot (Godot) or web/index.html (Three.js)
+##   coming soon  neither of them, but a PLAN.md (shown greyed)
 ##   (skipped)    neither
 ##
 ## title  = the "# " heading of README.md, else of PLAN.md, else the slug
 ## pitch  = one short sentence from the first paragraph under that heading
 ## cover  = games/<slug>/cover.png ("" when missing: the card draws a placeholder)
+## crew, engine = games/<slug>/game.json (see read_tags)
 ##
 ## Pure file reading, no nodes: the tests run it against a fixture tree.
 
+const Crews := preload("res://scripts/crews.gd")
+
 const PITCH_MAX := 150
+const GODOT := "godot"
+const THREEJS := "threejs"
 
 
 ## Repo root from the launcher's own location (<root>/launcher/game/).
@@ -37,7 +42,8 @@ static func discover(root: String) -> Array[Dictionary]:
 
 
 static func read_game(path: String, slug: String) -> Dictionary:
-	var playable := FileAccess.file_exists(path.path_join("game/project.godot"))
+	var tags := read_tags(path)
+	var playable: bool = tags.playable
 	var readme := path.path_join("README.md")
 	var plan := path.path_join("PLAN.md")
 	if not playable and not FileAccess.file_exists(plan):
@@ -57,10 +63,30 @@ static func read_game(path: String, slug: String) -> Dictionary:
 		"title": title,
 		"pitch": pitch,
 		"playable": playable,
+		"crew": tags.crew,
+		"engine": tags.engine,
 		"dir": path,
 		"game_dir": path.path_join("game"),
 		"cover": cover if FileAccess.file_exists(cover) else "",
 	}
+
+
+## {"playable", "crew", "engine"}. The crew comes from game.json (missing, broken
+## or unknown: the default crew). The engine is whichever folder exists, so the
+## launcher never starts a runtime that has nothing to run.
+static func read_tags(path: String) -> Dictionary:
+	var data := {}
+	var file := path.path_join("game.json")
+	if FileAccess.file_exists(file):
+		var json := JSON.new()  # parse(), unlike parse_string(), logs no error
+		if json.parse(FileAccess.get_file_as_string(file)) == OK and json.data is Dictionary:
+			data = json.data
+		else:
+			print("launcher: unreadable %s, using the defaults" % file)
+	var godot := FileAccess.file_exists(path.path_join("game/project.godot"))
+	var web := FileAccess.file_exists(path.path_join("web/index.html"))
+	var crew: Variant = data.get("crew")
+	return {"playable": godot or web, "engine": THREEJS if web and not godot else GODOT, "crew": crew if Crews.known(crew) else Crews.DEFAULT}
 
 
 ## {"title", "pitch"} from a markdown document: the first "# " heading and a

@@ -8,7 +8,7 @@ Run every `make` below from this folder (`launcher/`), or from the root with
 
 A horizontal carousel of big game cards on an animated night sky. Any pad or
 keyboard block moves left/right and presses A (Enter/Space) to launch; the
-game runs as its own Godot process; when it quits, the launcher zooms back,
+game runs as its own process (Godot, or a browser for Three.js games); when it quits, the launcher zooms back,
 chimes "welcome back" and keeps the same card selected. There are no seats
 here: any device drives it. How to use it: [README.md](README.md).
 
@@ -40,18 +40,18 @@ here: any device drives it. How to use it: [README.md](README.md).
 ## Commands
 
 `make start` (fullscreen) · `make window` (1280x720, games windowed) ·
-`make test` · `make shot SHOT_DEMO=browse|soon|power [SHOT_ARGS="--root=…"]` ·
-`make shots` · `make launch-test` (a real launch of PixelPals under xvfb) ·
+`make test` · `make shot SHOT_DEMO=browse|filter|soon|power [SHOT_ARGS="--root=…"]` ·
+`make shots` · `make launch-test` (a real launch of PixelPals) ·
 `make sfx` · `make icon` · `make help`.
 
 First time on a clone: `make setup-tools` at the root (the pinned Godot into
 `../.tools/`, which every target here runs, and the uv venv). `make shot`,
-`make shots` and `make launch-test` also need `xvfb-run`.
+`make shots` and `make launch-test` use `xvfb-run` when it is installed;
+without it they open a window on the current desktop for a few seconds.
 
 **`SHOT_DEMO=soon` needs a plan-only game**, and every game in `games/` is
-playable now. Without one, `demo.gd` finds no coming-soon card and still
-presses A on the selected card, which launches a real game during the
-capture (so `make shots` does too). Pass `SHOT_ARGS="--root=<abs fixture
+playable now. Without one it captures the plain carousel and presses
+nothing. Pass `SHOT_ARGS="--root=<abs fixture
 tree>"` with a `games/x/PLAN.md` and no `game/`.
 
 ## Architecture
@@ -62,15 +62,55 @@ tests every game). Scripts in `game/scripts/`:
 
 | file | role |
 |---|---|
-| `catalog.gd` | Discovery, pure: every `games/<slug>/` with `game/project.godot` is playable, one with only a `PLAN.md` is "coming soon" (greyed), anything else is skipped. Title = README.md's `# ` heading, else PLAN.md's, else the slug. Pitch = the first non-generic sentence of the paragraph under it. Cover = `games/<slug>/cover.png` or "" (placeholder). `order()`: recently played first, then by title, then coming soon. Root = two levels above `res://`. |
-| `carousel.gd` | Selection and positions, pure: wraps both ways; `target` moves by whole steps, `scroll` eases to it; `offset(i)` is the wrapped distance of card i. |
-| `runner.gd` | One game at a time: `IDLE -> [IMPORTING] -> RUNNING -> IDLE`. `request_launch()` is refused unless IDLE (no double launch). Missing `game/.godot/global_script_class_cache.cfg` runs `godot --headless --path <game> --import` first (spinner). Launch = `OS.create_process(<root>/.tools/godot, ["--path", <abs game>, "--fullscreen", "--", <game args>])`, polled with `OS.is_process_running` every 0.25 s. `spawn`/`is_alive` are callables so the tests fake the processes. |
-| `card.gd` | One card: rounded frame (StyleBoxFlat whose shadow is the glow), cover through a rounded-corner shader (also greys coming-soon cards), title, badges ("Last played", "Coming soon"), the power card's symbol and hold ring, the import spinner. `focus` 0..1 drives glow, border, brightness. |
+| `catalog.gd` | Discovery, pure: every `games/<slug>/` with `game/project.godot` or `web/index.html` is playable, one with only a `PLAN.md` is "coming soon" (greyed), anything else is skipped. Title = README.md's `# ` heading, else PLAN.md's, else the slug. Pitch = the first non-generic sentence of the paragraph under it. Cover = `games/<slug>/cover.png` or "" (placeholder). Crew and engine = `game.json` (below). `order()`: recently played first, then by title, then coming soon. Root = two levels above `res://`. |
+| `carousel.gd` | Selection and positions, pure: wraps both ways; `target` moves by whole steps, `scroll` eases to it; `offset(i)` is the wrapped distance of card i. Under 5 cards (a filter can leave two) the row lies flat instead of looping, or a card would be seen jumping sides. |
+| `crews.gd` | The crews (people, badge colour) and the filter logic, pure. |
+| `crew_badge.gd` | Draws the crew pictograms: on every game card (bottom left of the cover; the text badges own the top corners) and, with arrows, as the active filter in the header. |
+| `runner.gd` | One game at a time: `IDLE -> [IMPORTING] -> RUNNING -> IDLE`. `request_launch()` is refused unless IDLE (no double launch). Missing `game/.godot/global_script_class_cache.cfg` runs `godot --headless --path <game> --import` first (spinner). Launch = `OS.create_process(<root>/.tools/godot, ["--path", <abs game>, "--fullscreen", "--", <game args>])`, polled with `OS.is_process_running` every 0.25 s. Three.js games: see below. `spawn`/`is_alive`/`exit_code` are callables so the tests fake the processes. |
+| `card.gd` | One card: rounded frame (StyleBoxFlat whose shadow is the glow), cover through a rounded-corner shader (also greys coming-soon cards), title, badges ("Last played", "Coming soon", the crew), the power card's symbol and hold ring, the import / web build spinner. `focus` 0..1 drives glow, border, brightness. |
 | `background.gd` | Night sky: gradient, twinkling stars, moon, clouds (opaque, tinted from the sky so overlaps never show), three hill layers, fireflies; each layer shifts with the scroll (parallax). |
 | `bubbles.gd` | "Who is here": a coloured bubble per connected pad (hot-plug via `joy_connection_changed`) and per keyboard block once used; hops on each press. |
-| `main.gd` | The screen: builds everything, reads input from every `Players` device (flick + hold-to-repeat), launches, waits underneath the game (music off, low-processor mode, input ignored, quit combo off), restores. Command-line flags are listed at its top. |
-| `demo.gd` | Scripted `demo:0` device for captures and the launch test (`--demo=browse|soon|power`, `--autolaunch=<slug>`). |
+| `main.gd` | The screen: builds everything, reads input from every `Players` device (left/right: flick + hold-to-repeat; up/down: the crew filter), launches, waits underneath the game (music off, low-processor mode, input ignored, quit combo off), restores. Command-line flags are listed at its top. |
+| `demo.gd` | Scripted `demo:0` device for captures and the launch test (`--demo=browse|filter|soon|power`, `--autolaunch=<slug>`). |
 | `palette.gd` | Sweetie 16. |
+
+### Tags: `games/<slug>/game.json`
+
+```json
+{"crew": "grownup-5-2", "engine": "godot"}
+```
+
+- `crew`: `grownup-5-2` (a grown-up, a 5-year-old and a 2-year-old; blue
+  badge) or `grownup-5-5` (a grown-up and two 5-year-olds; yellow badge).
+  A new crew is one entry in `crews.gd`'s `INFO`.
+- `engine`: `godot` (`game/`) or `threejs` (`web/`). Not shown on the card.
+- The launcher reads only `crew` (missing, broken or unknown: `grownup-5-2`).
+  It takes the engine from whichever folder exists.
+- The root `make list` prints both; `make list CREW=grownup-5-5` filters.
+
+**The filter**: up/down cycles All, `grownup-5-2`, `grownup-5-5`. The power
+card passes every filter. The selected card stays selected if it is still
+there, else the first one is. It is saved with the recently played list
+(`user://launcher.cfg`). With games of one crew only there is no filter.
+`main.gd` keeps every card in `all_cards`; `games`/`cards` (what the
+carousel shows) are the filtered ones.
+
+### Three.js games
+
+`runner.gd` starts `node <root>/shared/web/host/play.mjs <slug>` (plus
+`--windowed` for `--windowed-games`, plus the `--game-arg`s), with no import
+step. That process builds the game if stale, shows it, and lives until the
+game is quit. Exit code 0 is a normal return; anything else is `failed` (a
+bonk, back to the same card, the reason on stdout), for example when
+`make setup-web` was never run. So are a missing `node` or `play.mjs`.
+
+- `node` is searched in `PATH`, then `/usr/local/bin`, `/usr/bin` and the
+  usual per-user places (nvm newest first, pnpm, volta, mise, asdf, fnm),
+  because a desktop-menu launch may have a minimal `PATH`.
+- The state is RUNNING from the first moment, so nothing launches twice. The
+  spinner and "Getting ... ready" stay until the launcher's window loses the
+  focus to the game's. From then on the sky and the cards stop too
+  (`_set_animated`), to leave the GPU to the game.
 
 Discovery only scans `games/`. When the first adventure exists, extend
 `catalog.gd` to `adventures/<slug>/` with a fixture test (see
@@ -87,7 +127,8 @@ Known bug (verified 2026-11-02, not fixed): `runner.gd`'s IMPORTING state
 waits for the headless import with no time limit and with the quit combo
 off, and it only checks that one cache file exists. A hung import leaves
 the TV stuck on the spinner, and a game that crashes at start looks like a
-normal return. Fix: a timeout that returns to IDLE, the combo available
+normal return (Three.js games report it through the exit code; a web build
+that hangs is stuck the same way). Fix: a timeout that returns to IDLE, the combo available
 while importing, and a launch that ends within a few seconds flagged as a
 failure. Add tests with the faked `spawn`/`is_alive`.
 
@@ -112,7 +153,7 @@ In the launcher the same combo quits the launcher; the parent-only way is the
 ### Covers
 
 `tools/covers.py` (`make covers` at the root) runs each committed game's own
-`make shot`, takes the frame chosen by looking at the capture sheets
+(Godot or Three.js) `make shot`, takes the frame chosen by looking at the capture sheets
 (`PICKS`), and writes `games/<slug>/cover.png` at the capture's native size
 (320x180, 480x270 or 1280x720), 16:9. The demos are not fully deterministic,
 so LOOK at `launcher/shots/covers.png` after a run. A new game without a
@@ -130,5 +171,8 @@ seamless).
 Discovery against a fixture tree (playable, planned-only, missing cover,
 title fallbacks, pitch, order, the real repo), carousel wrap and offsets,
 runner command building, import-then-launch, exit detection and the
-no-double-launch guard, cover loading and placeholders, the who-is-here
+no-double-launch guard, the Three.js launch (command, exit codes, missing
+host, finding node), tags from `game.json` (missing, broken, wrong),
+the crew filter on the real `main.gd` (cycling, selection, memory), badge
+placement, cover loading and placeholders, the who-is-here
 bubbles (hot-plug, keyboard blocks, one colour per device).

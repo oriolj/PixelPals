@@ -55,6 +55,54 @@ func test_discovers_playable_and_planned_and_skips_empty_dirs() -> void:
 	assert_true(g.gamma.playable)
 
 
+func _tags(slug: String, files: Dictionary) -> Dictionary:
+	for f: String in files:
+		_write("tags/%s/%s" % [slug, f], files[f])
+	return Catalog.read_game(root.path_join("tags").path_join(slug), slug)
+
+
+func test_crew_and_engine_come_from_game_json() -> void:
+	var g := _tags("web", {"web/index.html": "<html>", "game.json": '{"crew": "grownup-5-5", "engine": "threejs"}'})
+	assert_true(g.playable, "web/index.html makes it playable")
+	assert_eq(g.crew, "grownup-5-5")
+	assert_eq(g.engine, "threejs")
+
+
+func test_without_game_json_the_folder_says_the_engine() -> void:
+	var g := _tags("noweb", {"game/project.godot": "x"})
+	assert_eq([g.crew, g.engine], ["grownup-5-2", "godot"])
+	g = _tags("nojson", {"web/index.html": "<html>"})
+	assert_eq([g.crew, g.engine, g.playable], ["grownup-5-2", "threejs", true])
+
+
+func test_broken_or_odd_game_json_never_crashes() -> void:
+	var i := 0
+	for text in ["", "{", "[1, 2]", "null", '{"crew": 3, "engine": ["godot"]}', '{"crew": "aliens", "engine": "unity"}']:
+		i += 1
+		var g := _tags("odd%d" % i, {"web/index.html": "<html>", "game.json": text})
+		assert_eq([g.crew, g.engine, g.playable], ["grownup-5-2", "threejs", true], text)
+
+
+func test_the_folder_wins_over_a_wrong_engine() -> void:
+	var g := _tags("wrong", {"game/project.godot": "x", "game.json": '{"engine": "threejs"}'})
+	assert_eq(g.engine, "godot")
+
+
+func test_a_plan_keeps_its_crew() -> void:
+	var g := _tags("plan", {"PLAN.md": "# P", "game.json": '{"crew": "grownup-5-5", "engine": "threejs"}'})
+	assert_eq([g.crew, g.playable], ["grownup-5-5", false])
+
+
+func test_every_real_game_has_valid_tags() -> void:
+	for g in Catalog.discover(Catalog.default_root()):
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(g.dir.path_join("game.json")))
+		assert_true(data is Dictionary, "%s has a game.json" % g.slug)
+		if data is Dictionary:
+			assert_eq(data.get("crew"), g.crew, g.slug)
+			if g.playable:
+				assert_eq(data.get("engine"), g.engine, g.slug)
+
+
 func test_title_from_readme_then_plan_then_slug() -> void:
 	var g := _by_slug(Catalog.discover(root))
 	assert_eq(g.alpha.title, "Alpha Flyer")
