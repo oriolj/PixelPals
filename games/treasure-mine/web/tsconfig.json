@@ -1,0 +1,5 @@
+{
+  "extends": "../../../shared/web/tsconfig.base.json",
+  "compilerOptions": { "paths": { "@shared/*": ["../../../shared/web/*"] } },
+  "include": ["src", "tests", "../../../shared/web/input", "../../../shared/web/audio", "../../../shared/web/rng.ts", "../../../shared/web/runtime", "../../../shared/web/blocks"]
+}
