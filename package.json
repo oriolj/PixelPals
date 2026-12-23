@@ -1,0 +1,18 @@
+{
+  "name": "couch-games-web",
+  "private": true,
+  "type": "module",
+  "description": "One node_modules for every Three.js game of the monorepo (like the single uv venv).",
+  "packageManager": "pnpm@12.28.0",
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
