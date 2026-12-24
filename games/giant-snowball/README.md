@@ -17,6 +17,10 @@ Roll three giant snowballs down a mountain and build a snowman with everything y
   penguin and fox.
 - **While decorating**: the grown-up turns the snowman, the kids aim with the stick and stick things on with A.
 - **Start** pauses (grown-up only); B in the pause goes back to the join screen.
+- **Contest** (off at first): on the join screen the grown-up pushes up and switches the trophy on with A.
+  The crew then collects points together: everything the kids pick up, ring, break and jump, plus every
+  heap of fresh snow the ball rolls over. The party shows the five best runs on this computer. A run you
+  leave early does not count.
 - **Leave**: hold Back/Select + Start for 1.5 s, or Ctrl+Q.
 - A pad that dies can be replaced mid-run: press a button on another one.
 

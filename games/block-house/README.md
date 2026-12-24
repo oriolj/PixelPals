@@ -27,4 +27,13 @@ Mine blocks by day, watch them grow into a house, a tower and a castle, and by n
 - **Leave**: hold Back/Select + Start for 1.5 s, or Ctrl+Q.
 - An empty seat is fine: the wolf works for a missing child, the cart drives itself without a grown-up.
 
+**Switches for the grown-up**: push UP on the join screen, left/right and A to switch, down to close. Both are remembered.
+
+- **The clock** (off at first): times how long the whole crew needs to build and to smash, and shows the five best times
+  of this computer during the last dance. Less is better. Nights, breakfast, cheering and choosing do not count, so nobody
+  has to hurry the visitors. A run that is left early is not kept.
+- **The wolf** (on at first): switched off, it stays away and the children fetch every block themselves; what is left at
+  the end of the day still flies in by itself. Exception: while a child's place is empty the wolf comes all the same,
+  and works for that child only.
+
 `make start` plays, `make dev` is the live development server, `make help` lists the rest.

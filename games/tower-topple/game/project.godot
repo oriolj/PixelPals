@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.7")
 [autoload]
 
 Players="*res://autoload/players.gd"
+Extras="*res://autoload/extras.gd"
 Game="*res://autoload/game_state.gd"
 Art="*res://autoload/art.gd"
 Sfx="*res://autoload/sfx.gd"

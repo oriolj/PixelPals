@@ -95,14 +95,14 @@ export class People {
       });
     });
     if (choose) { // the friends sit at the side and watch
-      this.set(this.wolf, 9, 0, 4.6, -2, 'sit');
+      if (s.wolf.here) this.set(this.wolf, 9, 0, 4.6, -2, 'sit');
       this.set(this.sheep[0], -9.2, 0, 4.4, 2, 'idle');
       this.set(this.sheep[1], -10.6, 0, 5.6, 2, 'idle');
       return;
     }
     const w = s.wolf;
-    this.set(this.wolf, w.x, w.y, w.z, w.facing, w.happy > 0.2 && !w.carry ? 'cheer' : w.speed > 3 ? 'run' : w.speed > 0.3 ? 'walk' : 'sit', w.speed);
-    if (w.carry) swarm.add(w.carry, w.x + Math.sin(w.facing) * 0.95, w.y + 0.62, w.z + Math.cos(w.facing) * 0.95, 0.45, 0, w.facing);
+    if (w.here) this.set(this.wolf, w.x, w.y, w.z, w.facing, w.happy > 0.2 && !w.carry ? 'cheer' : w.speed > 3 ? 'run' : w.speed > 0.3 ? 'walk' : 'sit', w.speed);
+    if (w.here && w.carry) swarm.add(w.carry, w.x + Math.sin(w.facing) * 0.95, w.y + 0.62, w.z + Math.cos(w.facing) * 0.95, 0.45, 0, w.facing);
     s.sheep.forEach((e, i) => { if (this.sheep[i]) this.set(this.sheep[i], e.x, e.y, e.z, e.facing, s.complete ? 'dance' : e.speed > 0.2 ? 'walk' : 'idle', e.speed); });
     let door = 0;
     s.visitors.slice(0, VISITORS).forEach((v, i) => this.visitor(s, v, i, v.mode === 'guest' ? door++ : 0));
@@ -144,7 +144,7 @@ export class People {
   private ride(s: GameState, beast: CreatureView): void {
     const { seats, heading, bounce, speed } = s.creature, p = { x: 0, y: 0, z: 0 }, won = s.smash.left <= 0;
     [...this.players, this.wolf].forEach((a, i) => {
-      if (i > 0 && i < 3 && !s.kids[i - 1].present) return;
+      if (i === 3 ? !s.wolf.here : i > 0 && !s.kids[i - 1].present) return;
       beast.toWorld(seats[i], p);
       const fun = won || bounce > 0.25 || Math.floor(s.phaseTime / 2 + i * 0.4) % 5 === 0;
       this.set(a, p.x, p.y, p.z, heading + Math.PI / 2, i === 3 && !fun ? 'sit' : fun ? 'cheer' : 'ride');
@@ -183,7 +183,7 @@ export class People {
       else Object.assign(p, { x: r.x, y: hop(i), z: r.z });
       this.set(this.visitors[i], p.x, p.y, p.z, Math.sin(s.phaseTime * 2 + i) * 0.5, 'dance');
     });
-    this.set(this.wolf, 0, hop(0), 6, 0, 'dance');
+    if (s.wolf.here) this.set(this.wolf, 0, hop(0), 6, 0, 'dance');
     this.sheep.forEach((a, i) => this.set(a, i ? 6 : -6, hop(i), 5, i ? -0.5 : 0.5, 'dance'));
   }
 }

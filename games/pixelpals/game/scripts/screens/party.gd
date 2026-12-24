@@ -157,6 +157,7 @@ func step(dt: float) -> void:
 
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 

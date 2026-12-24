@@ -20,6 +20,14 @@ treasure it uncovers flies into the dump truck.
 - In the pause, the driver's B (Q on the keyboard) goes back to joining.
 - On the select screen the driver's up/down picks the digger's colour.
 
+## The contest (off by default)
+
+On the join screen the driver pushes UP, A switches the trophy on or off, and
+DOWN closes the panel. With it on, every treasure the crew digs up gives the
+whole crew 50 points at the start of the run, falling to 10 at five minutes.
+Treasures that burst up by themselves at the end give nothing. The five best
+scores on this computer show at the party. A run left from the pause is not kept.
+
 ## Run it
 
 ```

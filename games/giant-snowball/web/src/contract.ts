@@ -96,6 +96,7 @@ export interface GameState {
   sleds: [Sled, Sled];
   snowman: Snowman;
   stars: number;         // shared by everyone
+  heaps: number;         // fresh snow the ball swallowed
   done: boolean;         // party finished and somebody pressed: go back to join
 }
 

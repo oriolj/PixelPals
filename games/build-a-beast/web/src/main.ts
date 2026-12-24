@@ -5,11 +5,13 @@
  */
 import { Players } from '@shared/input/players.ts';
 import { paceOf } from '@shared/blocks/index.ts';
+import { Extras } from '@shared/runtime/extras.ts';
 import { Lobby, Session } from '@shared/runtime/lobby.ts';
 import { run, urlOptions, type Press } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
 import { KIDS, TICK, type GameEvent, type Inputs, type JoinSeat, type Phase, type Present, type Seat, type SeatInput, type Sim } from './contract.ts';
 import { botInputs } from './sim/bot.ts';
+import { Score } from './score.ts';
 import { createSim, startAt } from './sim/index.ts';
 import { createView } from './view/index.ts';
 
@@ -30,17 +32,23 @@ let joinDemo = -1;          // seconds into the scripted join screen, -1 = real 
 const sit = (seat: number) => audio.join(seat as Seat);
 const lobby = new Lobby(players, sit);
 const session = new Session(players, sit);
+// The top five stands low in the middle of the parade: the children's beasts stay in sight.
+const extras = new Extras(players, { slug: 'build-a-beast', kind: 'points', boardAt: [160, 122] });
+let score = new Score();
 const present = () => session.present as Present;
 
 function startGame(at?: [Phase, number]): void {
   const seed = options.seed ?? Math.floor(Math.random() * 2 ** 31);
   sim = at ? startAt(seed, present(), at[0], at[1]) : createSim(seed, present());
+  score = new Score();
+  extras.begin();
 }
 
 function toJoin(): void {
   sim = null;
   bot = session.paused = false;
   lobby.reset();
+  extras.hide();
 }
 
 function updateJoin(dt: number): void {
@@ -48,6 +56,7 @@ function updateJoin(dt: number): void {
     joinDemo += dt;
     for (const s of SEATS) players.setScripted(`demo:${s}`, { any: joinDemo > 1 + s && joinDemo % 1.4 < 0.2 });
   }
+  if (extras.join(dt)) return lobby.reset();
   if (!lobby.update(dt)) return;
   session.begin();
   startGame();
@@ -69,7 +78,14 @@ const inputs = (presses: readonly Press[]): Inputs => SEATS.map((seat): SeatInpu
 run<GameEvent>({
   update: (dt) => { if (sim) updateGame(sim.state, dt); else updateJoin(dt); },
   running: () => sim !== null && !session.paused && !sim.state.done,
-  tick: (presses) => sim!.step(bot ? botInputs(sim!.state, present()) : inputs(presses)),
+  tick(presses) {
+    const { state } = sim!, now = bot ? botInputs(state, present()) : inputs(presses), events = sim!.step(now);
+    score.tick(state, now, events);
+    extras.show(score.points);
+    // The last ride is over: the result stays up while the beasts parade.
+    if (events.some((e) => e.type === 'phase' && e.phase === 'parade')) extras.end(score.points, present());
+    return events;
+  },
   draw(events, dt) {
     audio.update(sim?.state ?? null, events, session.paused || dt === 0);
     if (sim) return view.renderGame(sim.state, events, dt, session.paused);
@@ -90,6 +106,7 @@ run<GameEvent>({
   players, view, audio, tick: TICK,
   debug: {
     get state() { return sim?.state ?? null; },
+    get score() { return score.points; },
     get paused() { return session.paused; },
     set paused(v: boolean) { session.paused = v; },
     set bot(v: boolean) { bot = v; },

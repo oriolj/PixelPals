@@ -88,7 +88,7 @@ func _build() -> void:
 		var helmet := Art.sprite("helmet", Color(1, 1, 1, 0), Vector2i(20, 20))
 		d.add_child(helmet)
 		dancers.append(d)
-		x += 64
+		x += 48 if Extras.contest else 64  # room for the top five
 
 	# The album page: 8 slots in a frame.
 	var page := Page.new()
@@ -177,6 +177,7 @@ func step(dt: float) -> void:
 			confetti.remove_at(i)
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 

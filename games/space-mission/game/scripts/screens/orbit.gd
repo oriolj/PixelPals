@@ -46,6 +46,9 @@ const MOMENT_EVERY := 11.0
 const MOMENT_LEN := 4.5
 const MOMENT_FIRST := 6.0
 const GLEAM_TIME := 2.0
+## The contest: points for a module, and the seconds for full speed points and for none.
+const MODULE_POINTS := 20
+const MODULE_QUICK := Vector2(5, 25)
 
 ## Tests: record next_screen instead of switching.
 var auto_goto := true
@@ -64,6 +67,8 @@ var arm_idle := 0.0
 var autopilot := false
 var arm_autorun := false
 var respawn_t := 0.0
+var module_t := 0.0              # since this module drifted in
+var grabbed_by_hand := false
 var dock_t := 0.0
 var celebrate_t := 0.0
 var stage_t := 0.0
@@ -259,7 +264,13 @@ func _arm_step(dt: float) -> void:
 		_sound("grab", 0.2, 1.4, -8.0)
 
 
+## Somebody is at the controls: not the autopilot with the arm on its own.
+func by_hand() -> bool:
+	return not autopilot or not arm_autorun
+
+
 func grab() -> void:
+	grabbed_by_hand = by_hand()
 	holding = true
 	cargo.held = true
 	cargo.pos = tip()
@@ -284,6 +295,8 @@ func _fit(slot: int) -> void:
 	station.fit(slot)
 	Game.modules.append(station.kind_of(slot))
 	events.append("fit")
+	if grabbed_by_hand and by_hand():
+		Game.add_score(MODULE_POINTS, module_t, MODULE_QUICK)
 	unfold[slot] = 0.0
 	_add_fx("sparkle", station.port_pos(slot), 0.6)
 	Sfx.play("clunk")
@@ -309,11 +322,13 @@ func _spawn_cargo() -> void:
 	if kind == "":
 		return
 	cargo = Station.new_cargo(kind)
+	module_t = 0.0
 	_cargo_sprite.sprite_frames = Art.frames("cargo_" + kind, Station.COLORS[kind], Vector2i(16, 16))
 	_cargo_sprite.play("default")
 
 
 func _cargo_step(dt: float) -> void:
+	module_t += dt
 	if cargo.is_empty():
 		respawn_t -= dt
 		if respawn_t <= 0.0:

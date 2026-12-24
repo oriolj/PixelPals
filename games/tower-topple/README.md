@@ -23,9 +23,15 @@ to knock it all down. A couch co-op game for a grown-up and small kids.
   - **Two players:** the Dropper's A topples.
   - **Grown-up and toddler:** the Space bar joins straight into seat 3. On
     two pads, the grown-up presses **down** on the join screen to move the
-    second pad to seat 3.
+    second pad to seat 3, and **down** again to move it back.
 - **Pause:** the Builder's Start (Esc). In the pause, A (Shift) resumes and B
   (Q) goes back to joining.
+- **The contest** is off until the grown-up switches it on: **up** on the join
+  screen opens a panel, A switches, down closes it. The whole crew then shares
+  one score, and the party shows the five best runs on this computer. Every
+  flag a tower reaches is a point, and a tower that touches the clouds also
+  gets a point for every block left of its 14. Counting stops when the big
+  button lights up, so knocking the tower down never costs anything.
 
 ## Run it
 

@@ -40,6 +40,8 @@ var _root: Node
 
 
 func _ready() -> void:
+	# The contest: under the fuel gauge in flight, beside the dancers at the party.
+	Extras.setup({"kind": "points", "hud_at": Vector2(290, 26), "board_at": Vector2(267, 103)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

@@ -20,6 +20,17 @@ Dig down through a mountain full of gems, bones and fizz barrels, wake the anima
 - **Leave**: hold Back/Select + Start for 1.5 s, or Ctrl+Q.
 - An empty seat is played by a helper, so any number of people can play, and anyone can sit down mid-run.
 
+## Contest and mole
+
+On the join screen the grown-up pushes **up**: a panel opens with two switches. Left/right chooses, A switches, down closes it.
+
+- **Trophy** (off at first): the crew's points show in the corner, and the best five runs at the party. Points are for the whole
+  crew: every vein, animal, bone and fizz barrel somebody digs out, worth 10 when a floor begins and less by the second (never
+  under 1); rails laid on the beat; and in the ride the stars and the gems grabbed at the right moment. What the mole or the
+  helper on an empty seat does brings no points, so a full crew scores higher than one or two. The results stay on this computer.
+- **Mole** (on at first): switched off, it never digs out a find for you. A floor then lasts until the crew has found everything.
+  The grown-up can hold A towards the rock beside the track to stop the cart and drill there.
+
 The keyboard alone seats three: the third block steers with I J K L, and Space is A.
 
 `make start` plays, `make dev` is the live development server, `make help` lists the rest.

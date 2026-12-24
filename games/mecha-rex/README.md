@@ -18,3 +18,8 @@ the ferris wheel rolls away, the water tower gushes, the fireworks factory goes 
 bursts, and the power station puts the lights out in a wave.
 
 On the join screen the grown-up's B changes the time of day; otherwise each run takes the next one.
+
+**The contest** (off by default). On the join screen the grown-up pushes the stick up: a panel opens, A switches the
+cup on or off, down or B closes it. With it on, the crew's points show at the top and the five best runs at the party,
+kept on this machine. The whole city down is 1000 points, and every second left at that moment gives 5 more. The
+points belong to the whole crew; nobody has their own.

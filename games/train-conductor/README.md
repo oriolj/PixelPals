@@ -22,6 +22,11 @@ home to the station of their colour.
 - With one player, the points follow a tour rule and the doors open by
   themselves; with no whistle player, the whistle toots on its own.
 - In pause, the driver's B (Q) goes back to joining; A (Shift) resumes.
+- The contest (off at first): on the join screen the driver pushes up, a
+  panel opens, A (Shift) switches it, down or B closes it. With it on, the
+  crew's score shows during the run and a local top five at the party: 10
+  points per passenger brought home, 5 more when the stop was perfect, and 1
+  per second of daylight left once all 12 are home. One score for everybody.
 - Join: every device presses a button to take the next seat; the driver
   holds A (Shift) or presses Start (Esc) to go on.
 

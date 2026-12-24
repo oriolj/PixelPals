@@ -147,8 +147,9 @@ PixelPals menu tune, rendered by our copy of the synth).
 
 - **join:** any device takes the next seat, and `b` leaves. kb:2 goes
   straight to the Toppler seat. The Builder's **down** moves the Dropper
-  seat's pad to an empty Toppler seat (dad plus toddler on two pads), and
-  **up** moves it back. The Builder continues with start, or by holding A for 1 s.
+  seat's pad to an empty Toppler seat (dad plus toddler on two pads), and the
+  next **down** moves it back. **Up** belongs to the shared contest panel, which
+  swallows the push that closes it. The Builder continues with start, or by holding A for 1 s.
 - **select:** the PixelPals rider select. The Toppler's presses cycle, and it
   auto-readies.
 - **play:** the Builder's start pauses (physics server off, no
@@ -157,6 +158,21 @@ PixelPals menu tune, rendered by our copy of the synth).
 - **party:** the three towers are rebuilt as stacks of mini blocks, the
   tallest gets a trophy, and the stars show in digits. It leaves after 10 s
   or on the Builder's A.
+
+### The contest (`Extras`, shared; off by default)
+
+`game_state.gd` sets it up (`points`), join calls `Extras.join_step` first,
+play begins, shows and ends the run, and party or the pause's B hides it.
+The score is `points` in `play.gd`, for the whole crew:
+
+- 1 per flag (0..8 per tower), plus, when the peak is at the cloud line as the button
+  lights, `Rules.spare_blocks` = 14 minus the drops so far.
+- It freezes when the button lights (`_counts()`). So the topple never costs a
+  point and waiting never earns one, but a flag reached by the 14th block, or
+  later, gives a star and no point.
+- Nothing counts while the Builder's seat is empty (the crane builds alone).
+
+With the contest on, the party's towers move 50 px left for the top five.
 
 ## Local copies instead of shared code
 

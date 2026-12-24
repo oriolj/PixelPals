@@ -51,6 +51,8 @@ var _root: Node
 
 func _ready() -> void:
 	roster.assign(ROSTER)
+	# HUD beside the row of plates; hint clear of the singer's panel; top five above the monkey and the penguin.
+	Extras.setup({"kind": "points", "hint_at": Vector2(310, 9), "hud_at": Vector2(30, 9), "board_at": Vector2(66, 57)})
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--demo":
 			demo = true

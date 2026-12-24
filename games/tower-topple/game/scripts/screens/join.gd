@@ -9,7 +9,8 @@ extends Node2D
 ## - kb:2 (Space + every loose key) is the toddler block: it prefers the
 ##   Toppler seat, and yields a lower seat to a real device when full.
 ## - Dad plus toddler on two pads: the Builder's down flick moves the Dropper
-##   seat's device into the empty Toppler seat (up moves it back).
+##   seat's device into the empty Toppler seat, and the next one moves it back.
+## - The Builder's up opens the shared contest panel (Extras).
 
 const Vec := preload("res://scripts/play/vec.gd")
 const Icons := preload("res://scripts/icons.gd")
@@ -53,6 +54,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):
+		hold = 0.0
+		return
 	var joined_now: Array[String] = []
 	for s in Players.SEAT_COUNT:
 		if Players.is_seated(s) and Players.just_pressed(s, "b"):
@@ -78,10 +82,7 @@ func _handle_input(delta: float) -> void:
 	var driver_dev := Players.device_of(Players.Seat.DRIVER)
 	if joined_now.has(driver_dev):
 		return  # the joining press never also continues
-	var flick := Players.dir4_just_pressed(Players.Seat.DRIVER)
-	if flick == Vector2i.DOWN:
-		move_to_toppler()
-	elif flick == Vector2i.UP:
+	if Players.dir4_just_pressed(Players.Seat.DRIVER) == Vector2i.DOWN and not move_to_toppler():
 		move_to_dropper()
 	if Players.just_pressed(Players.Seat.DRIVER, "start"):
 		_continue()
@@ -139,6 +140,7 @@ func move_to_dropper() -> bool:
 
 func _continue() -> void:
 	hold = 0.0
+	Extras.run_hide()  # the hint stays on this screen
 	Sfx.play("select")
 	next_screen = "select"
 	set_process(false)

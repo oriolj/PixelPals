@@ -21,6 +21,8 @@ const OUTRO_TIME := 2.0
 const GROUND_Y := 150.0
 const SITE_X: Array[float] = [52.0, 124.0, 196.0, 268.0]
 const CRANE_Y := 70.0
+const TOUCHDOWN_POINTS := 20   # the contest: the rover lowered by the Pilot
+const TOUCHDOWN_QUICK := Vector2(2, 5)
 const CRANE_BOTTOM := 8.0      # the cable hangs from the crane's centre + this
 
 var auto_goto := true
@@ -127,6 +129,8 @@ func _beats_step(dt: float, cam: bool) -> void:
 			_sound("crane_lower", 0.9)
 		"touchdown":
 			landed = true
+			if not beats.auto_completed[Beats.Beat.CRANE]:
+				Game.add_score(TOUCHDOWN_POINTS, beats.t, TOUCHDOWN_QUICK)
 			Sfx.play("touchdown")
 			for dx in [-13, 0, 13]:
 				_puffs.append({"pos": Vector2(crane.x + dx, GROUND_Y - 2), "t": 0.0})

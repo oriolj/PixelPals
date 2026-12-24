@@ -39,6 +39,8 @@ var _root: Node
 
 
 func _ready() -> void:
+	# The board fits between the truck and the dancers, under the row of treasures.
+	Extras.setup({"kind": "points", "board_at": Vector2(164, 122)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

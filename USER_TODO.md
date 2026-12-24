@@ -7,6 +7,11 @@ that game.
 - [ ] **Which handheld is the "Game Boy-like" one?** Write its brand and model here. Only you have
   it, and everything about making games for it (tools, screen, buttons) depends on the model.
   Blocked: that row of [Target platforms](docs/ideas.md#target-platforms).
+- [ ] **Try the new switches on the couch** (any game but Paint Party and Garage Band): on the join
+  screen the grown-up pushes UP. Trophy or clock = score or timer with a top five, off until you
+  switch it on; the animal = the helper (Treasure Mine, Sky Bridge, Block House, Pony Trails). Say
+  whether the children enjoy the scores or get upset, and which game measures something unfair.
+  Only you can see that; agents tested with bots and captures.
 - [ ] **Play Giant Snowball with two 5-year-olds and three real pads** (`make start G=giant-snowball`).
   Agents tested it with virtual pads, a bot and captures only. Note: was the ball too hard or
   too easy, did both children feel it was fair, did anybody get bored. Listen to the sound too.

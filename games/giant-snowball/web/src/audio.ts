@@ -572,7 +572,7 @@ export function audioCues(): AudioCue[] {
     seed: 1, time: 0, phase: 'roll', phaseTime: 0, round: 0, things: [],
     ball: { s: 0, x: 0, vs: speed, vx: 0, r, roll: 0, heave: 0, heaveCooldown: 0, bump: 0, turbo: 0 },
     sleds: [0, 1].map(() => ({ present: true, s: 0, x: 0, h: 0, vx: 0, vh: 0, airborne: false, spin: 0, turbo: 0, wobble: 0, bag: [] })) as unknown as GameState['sleds'],
-    snowman: { radii: [], turn: 0, stuck: [], cursor: [{ x: 0, v: 0 }, { x: 0, v: 0 }] }, stars: 0, done: false, ...over,
+    snowman: { radii: [], turn: 0, stuck: [], cursor: [{ x: 0, v: 0 }, { x: 0, v: 0 }] }, stars: 0, heaps: 0, done: false, ...over,
   });
   const cues: AudioCue[] = [];
   /** Effects alone: music would hide them, so these cues mute it (see the tool). */

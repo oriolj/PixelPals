@@ -109,8 +109,8 @@ export interface Gem extends Vec { id: number; kid: KidIndex; leg: number; taken
 export interface Star extends Vec { id: number; leg: number; taken: boolean }
 /** A block in the air. Position now = x, y, z; t 0..1. */
 export interface Flight extends Vec { id: number; block: Block; t: number; by: KidIndex | 'helper'; gold: boolean }
-/** The little round bird that lends a wing when building is slow or a seat is empty. */
-export interface Helper extends Vec { active: boolean; face: number; block: Block | null }
+/** The little round bird that lends a wing when building is slow or a seat is empty. here = false: switched off, not on screen. */
+export interface Helper extends Vec { here: boolean; active: boolean; face: number; block: Block | null }
 /** Wind across the bridge. dir -1 / +1 along z. warn: leaves and streaks start. blow: it pushes. */
 export interface Gust { phase: 'calm' | 'warn' | 'blow'; dir: number; strength: number; time: number }
 /** asleep on leg 4 as the bridge; awake: stretches, then flies next to the team; party: curled at the last cloud. */
@@ -138,6 +138,8 @@ export interface GameState {
   animals: Animal[]; gems: Gem[]; stars: Star[]; flights: Flight[];
   helper: Helper; gust: Gust; dragon: Dragon;
   treasure: number;                  // stars in the cart
+  /** The crew's result: seconds until the castle, and HELPER_COSTS more for every block the bird laid. Stands still from 'treasure' on. */
+  clock: number;
   slide: { t: number; lean: [number, number, number]; twirl: [number, number, number] }; // per seat; lean -1..1, twirl 1 -> 0
   done: boolean;
 }
@@ -178,7 +180,8 @@ export type GameEvent =
 
 // ---- what each part exports ------------------------------------------------
 export interface Sim { readonly state: GameState; step(inputs: Inputs): GameEvent[] }
-export type CreateSim = (seed: number, present: Present) => Sim;
+/** `helper` false: the bird only comes while no child is present. */
+export type CreateSim = (seed: number, present: Present, helper?: boolean) => Sim;
 export type BotInputs = (state: GameState, present: Present) => Inputs;
 
 export interface JoinSeat { joined: boolean; device: 'pad' | 'keys' | 'demo' | null; pressed: boolean }

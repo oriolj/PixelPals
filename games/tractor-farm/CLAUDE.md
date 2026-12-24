@@ -128,6 +128,23 @@ strawberry), `rain_start`, `grow_1`..`grow_3`, `ripe`, `harvest_pop`,
 itself (`_loop_player`, from source bytes): `engine_loop` (pitch by speed),
 `plough`, `rain_loop`; music `music_farm` (98 BPM) and `music_fair`.
 
+### The contest (shared `Extras` autoload)
+
+`Extras` (`shared/godot/autoload/extras.gd`, a symlink; its header is the
+contract) keeps the switch, clock and top five. No helper character here.
+`Game._ready` sets it up with kind `time`; OFF by default. The clock sits over
+the barn because the toddler's cloud flies across the rest of the top edge.
+
+- **Value:** `level.run_time`, the seconds of `field.elapsed` until the barn
+  holds `END_CROPS`, at most `end_seconds`. It stops at the tip that fills the
+  barn, so neither the crops still flying nor the finale count.
+- **Hooks:** `join._handle_input` calls `Extras.join_step` first and
+  `_continue` hides the hint; the level begins the run in `_ready` (not for the
+  `finale` preset), shows it in `step`, ends it in `_finish` and hides it in
+  `_back_to_join`; the party hides the top five when it is left.
+- **Why time:** the crop count is always 30 to 50. Mashing the cloud gains
+  little over calm presses (`RAIN_COOLDOWN`).
+
 ### Screen flow
 
 `join` -> `select` -> `level` -> `party` -> `select`.

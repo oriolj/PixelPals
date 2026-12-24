@@ -77,6 +77,11 @@ const SLIDE_TIME := 0.7
 const CUSTOMERS := 6
 const ROUND_LIMIT := 420.0      ## 7 minutes: then everyone gets a pancake at once
 
+# ---- the contest (measured only; nothing in the kitchen depends on it)
+const CATCH_NEAR := [15.0, 35.0]    ## px off the pan's middle for 3 and 2 points; any other catch is 1
+const POINTS_NO_CHANCE := 2         ## a flip no pan could reach (the shelf cat): an average catch
+const POINTS_TOPPING := 2           ## each different topping on a plate
+
 
 class Pancake:
 	var state := P.POURING
@@ -131,6 +136,11 @@ var served := 0
 ## Plates served, for the party: {"animal", "stack", "toppings"}
 var plates: Array[Dictionary] = []
 var time := 0.0
+## The whole crew's points. Only the plates owed to customers count, so faster
+## flipping never adds any (see _score_catch, _score_miss and _stick).
+var points := 0
+var plates_out := 0             ## plates served by the cook so far
+var plate_kinds := {}           ## the toppings already counted on this plate
 var round_over := false
 var finale := false             ## the 7-minute rule served everyone at once
 ## Set true when nobody holds the topper seat: customers sprinkle their own.
@@ -306,6 +316,8 @@ func serve() -> bool:
 	# Toppings still falling land on the new empty plate.
 	stack.clear()
 	toppings.clear()
+	plates_out += 1
+	plate_kinds.clear()
 	c.state = C.SPRINKLE if self_sprinkle else C.EAT
 	c.t = -SLIDE_TIME          # the plate slides first
 	c.sprinkled = 0
@@ -428,12 +440,35 @@ func _step_flight(p: Pancake, dt: float) -> void:
 		p.from = p.pos
 		p.spin_target = PI + p.extra_spins * TAU
 		_to_state(p, P.CATCHING)
+		_score_catch(p.pos.x)
 		return
 	if p.pos.y >= MISS_LINE:
 		_start_gag(p, "dog" if p.pos.x < DOG_ZONE_X else "bounce")
 
 
+## A plate is still owed: what happens now counts.
+func _scoring() -> bool:
+	return plates_out < customers_target
+
+
+## 3, 2 or 1 points by how well the pan was under it (as far as the stove lets it go).
+func _score_catch(x: float) -> void:
+	if not _scoring():
+		return
+	var off := absf(clampf(x, PAN_MIN_X, PAN_MAX_X) - pan_x)
+	points += 3 if off <= CATCH_NEAR[0] else 2 if off <= CATCH_NEAR[1] else 1
+
+
+## A miss is worth nothing, unless no pan could have caught it: a flip pressed
+## at a bad moment must not cost the crew.
+func _score_miss(kind: String) -> void:
+	var x := flight_pos(time_to_y(CATCH_LINE)).x
+	if _scoring() and (kind == "cat" or x < PAN_MIN_X - MAGNET or x > PAN_MAX_X + MAGNET):
+		points += POINTS_NO_CHANCE
+
+
 func _start_gag(p: Pancake, kind: String) -> void:
+	_score_miss(kind)
 	p.gag = kind
 	p.landed_gag = kind != "dog"
 	p.from = p.pos
@@ -527,6 +562,9 @@ func _stick(kind: String, level: int, local: Vector2, rot: float) -> void:
 	toppings.append({"kind": kind, "level": level, "pos": clamp_to_ellipse(local),
 		"lift": minf(on_level * 2.5, 40.0), "rot": rot, "age": 0.0})
 	events.append("plop:" + kind)
+	if _scoring() and not plate_kinds.has(kind):
+		plate_kinds[kind] = true
+		points += POINTS_TOPPING
 
 
 func _step_dog(dt: float) -> void:

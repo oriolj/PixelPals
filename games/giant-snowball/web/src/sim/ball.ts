@@ -69,6 +69,7 @@ function swallowSnow(w: World): void {
     if (t.type !== 'snow' || t.taken) continue;
     if (Math.hypot(t.s - ball.s, t.x - ball.x) > ball.r * 0.8 + t.r * 0.8) continue;
     t.taken = true;
+    w.state.heaps++;
     grow(w, t.r * BALL.snowGain);
     w.events.push({ type: 'snow', s: t.s, x: t.x, r: t.r });
   }

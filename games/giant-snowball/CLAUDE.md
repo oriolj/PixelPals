@@ -12,10 +12,23 @@ Design: [PLAN.md](PLAN.md). Shared web blocks: [../../shared/web/README.md](../.
 | `src/sim/` | the whole game as pure, seeded, 60 Hz TypeScript; `tuning.ts` has every number; `bot.ts` plays | contract, `@shared/rng.ts` |
 | `src/view/` | everything Three.js; reads state and events, never writes them. The characters are `characters.ts` (`SPECS`; add one there and it can be chosen) | contract, three, `@shared/runtime/picks.ts` |
 | `src/audio.ts` | sounds for events, music per phase | contract, `@shared/audio` |
+| `src/contest.ts` | what a run is worth and when it counts (below) | contract, `@shared/runtime/extras.ts` |
 | `src/main.ts` | seats, join screen, pause; hands the loop to `@shared/runtime/run.ts` | all |
 
 Rules: no `Math.random`/`Date` in `sim/`; no text on screen; both kids always get equal power and
 equal numbers of things; a child's input never ends or hurts the run.
+
+## The contest
+
+`@shared/runtime/extras.ts` (off by default), kind `points`, no helper switch. The value is
+`crewScore` = `state.stars` + `state.heaps`. Stars (`STARS` in `tuning.ts`): item 1, star item 3, wall 3,
+gate 5, twin jump 10. Heaps: 1 for each snow heap the ball swallows; without them the grown-up's steering
+would count for nothing. Everything lies on a hill of fixed length, so neither waiting nor mashing pays.
+Full crew over 20 seeds: the bot about 540, idle players about 190, mashers about 145.
+
+`main.ts` calls the panel in `updateJoin`, `begin` in `startGame`, `trackContest` every frame of a run
+(`end` when the party starts) and `hide` in `toJoin`. A bot started from the console records nothing.
+Captures with it on: add `&contest` to a `?demo=` address.
 
 ## The fast loop
 

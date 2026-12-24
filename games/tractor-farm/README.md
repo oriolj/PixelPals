@@ -21,6 +21,15 @@ and everyone goes to the village fair.
 - Animal visitors (bunny, pig, hen) nibble a ripe crop and leave a heart;
   rain on bare ground makes puddles where a duck or a frog jumps in.
 
+## The contest (optional, off at first)
+
+On the join screen the grown-up pushes **up**: a small panel opens, A turns
+the clock on or off, down (or B) closes it. With it on, a clock above the barn
+counts how long the whole crew takes to bring 30 crops to the barn, and the
+fair shows the five best times on this machine (less is better). Pauses do not
+count, and a run that reaches the 6-minute limit counts as 6:00. A run left
+from the pause is not kept. There is never a score per child.
+
 ## Run it
 
 ```

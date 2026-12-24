@@ -18,6 +18,12 @@ Build a giant see-through animal or machine block by block until it wakes up, th
 - **Start** pauses (grown-up only); B in the pause goes back to the join screen. In the parade, Start ends it.
 - **Leave**: hold Back/Select + Start for 1.5 s, or Ctrl+Q.
 
+**Contest** (off at first): on the join screen the grown-up pushes up, A switches the cup on or off, down
+closes. With it on, the crew plays for points together, shown at the top, and the parade shows the best five
+on this computer. A point for every cube a child brings, every target a child pops and every star the
+grown-up steers through; 12 points per figure for big pieces dropped exactly in place, half when loose.
+Hammering A brings nothing, nor does what the game does by itself. There is no clock, and decorating is free.
+
 One button is enough for a child: A calls a cube, picks it up and throws it.
 The keyboard alone seats all three; pads and keys mix freely.
 

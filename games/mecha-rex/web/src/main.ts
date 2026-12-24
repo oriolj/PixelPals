@@ -5,9 +5,11 @@
  * rocket, wheel, fireworks, power, gas, water.
  */
 import { Players } from '@shared/input/players.ts';
+import { Extras } from '@shared/runtime/extras.ts';
 import { Lobby, Session } from '@shared/runtime/lobby.ts';
 import { run, urlOptions, type Press } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
+import { keepScore } from './contest.ts';
 import { D, SETTINGS, TICK, W, type GameEvent, type Inputs, type JoinSeatView, type Present, type Seat, type SeatInput, type Setting, type Sim, type Special } from './contract.ts';
 import { botInputs } from './sim/bot.ts';
 import { createSim } from './sim/index.ts';
@@ -20,6 +22,8 @@ const options = urlOptions();
 const players = new Players();
 const audio = createAudio();
 const view = createView(document.querySelector<HTMLCanvasElement>('#game')!);
+// the top five stands beside the mecha, which dances in the middle
+const extras = new Extras(players, { slug: 'mecha-rex', kind: 'points', boardAt: [54, 84] });
 
 let sim: Sim | null = null; // null = the join screen
 let bot = false;
@@ -42,7 +46,15 @@ function startGame(at: Setting = SETTINGS[setting]): void {
   const seed = options.seed ?? Math.floor(Math.random() * 2 ** 31);
   sim = createSim(seed, present(), at);
   bPressed = [false, false, false];
+  extras.begin();
   if (!bot) localStorage.setItem(REMEMBER, String(setting));
+}
+
+/** One tick of the simulation, with the contest's score. */
+function step(i: Inputs): GameEvent[] {
+  const events = sim!.step(i);
+  keepScore(extras, sim!.state, events);
+  return events;
 }
 
 function toJoin(): void {
@@ -50,6 +62,7 @@ function toJoin(): void {
   sim = null;
   bot = session.paused = false;
   still = null;
+  extras.hide();
   lobby.reset();
 }
 
@@ -58,6 +71,7 @@ function updateJoin(dt: number): void {
     joinDemo += dt;
     for (const s of SEATS) players.setScripted(`demo:${s}`, { any: joinDemo > 1 + s && joinDemo % 1.4 < 0.2 });
   }
+  if (extras.join(dt)) return lobby.reset(); // the panel has the buttons, B included
   // the grown-up's second button turns the sky, unless it was the press that sat them down
   const seated = players.seats[0] !== '';
   const start = lobby.update(dt);
@@ -112,7 +126,7 @@ const inputs = (presses: readonly Press[]): Inputs => {
 run<GameEvent>({
   update: (dt) => { if (sim) updateGame(sim.state, dt); else updateJoin(dt); },
   running: () => sim !== null && !session.paused && !sim.state.done,
-  tick: (presses) => sim!.step(still ? calm() : bot ? botInputs(sim!.state, present()) : inputs(presses)),
+  tick: (presses) => step(still ? calm() : bot ? botInputs(sim!.state, present()) : inputs(presses)),
   draw(events, dt) {
     audio.update(sim?.state ?? null, events, session.paused || dt === 0);
     if (sim) return view.renderGame(sim.state, events, dt, session.paused);
@@ -133,7 +147,7 @@ run<GameEvent>({
     startGame(at);
     if (screen !== 'party' && staged[screen]) watch(screen as Special | 'super');
     // straight to the end: the run is played unseen
-    if (screen === 'party') for (let i = 0; i < 60 * 320 && sim!.state.phase === 'play'; i++) sim!.step(botInputs(sim!.state, present()));
+    if (screen === 'party') for (let i = 0; i < 60 * 320 && sim!.state.phase === 'play'; i++) step(botInputs(sim!.state, present()));
   },
 }, {
   players, view, audio, tick: TICK,

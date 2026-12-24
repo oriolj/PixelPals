@@ -105,6 +105,18 @@ a hydrant, `~` river, `o` roundabout island, `.` grass, `h` house, `t` tree,
 `S` station, `F`/`B`/`H` house/bin/haystack on fire, `C` cat tree. One cell
 is 8 m.
 
+### The contest (shared `Extras`, kind `time`, off by default)
+
+`Extras.setup` is in `game_state.gd`; `join.gd` gives `Extras.join_step` the
+first look at the input; `level.gd` calls `run_begin` in `_ready`, `run_show`
+every step, `run_end` in `finish()` and `run_hide` when the pause menu leaves;
+`party.gd` calls `run_hide` when it ends. The value is
+`level.contest_seconds()`: `time` until the truck is parked (no pauses, no
+`PARTY_DELAY`), plus `Rules.MISSED_SECONDS` (60) per fire not put out and per
+cat not rescued, added at `go_home()`. Fires are counted from `stars`, because
+a fizzled fire is also `out`. So a crew that waits for the 6-minute cap always
+gets a poor time. There is no helper character here, so no helper switch.
+
 ### Asset names (the art and audio contract)
 
 Sprites: `tools/sprites.py` renders `art_src/*.txt` grids and its generators
@@ -141,7 +153,7 @@ music at -14 LUFS, loops seamless): `siren_1..3`, `horn`, `engine_loop`,
 ## Tests
 
 `game/tests/`: `test_players.gd`, `menus/` (join, select, demo driver),
-`level/` (truck, hose, fire, siren+ladder, run, party). `tests/helpers/level_rig.gd`
+`level/` (truck, hose, fire, siren+ladder, run, party, contest). `tests/helpers/level_rig.gd`
 builds a level and steps it with scripted devices. `test_demo_route_clears_town`
 plays a whole run with the demo driver (every fire, every cat, home, party).
 

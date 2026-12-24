@@ -3,6 +3,7 @@ extends RefCounted
 
 const DEFAULT_RUN_SECONDS := 180.0
 const HIT_PENALTY := 3
+const CHAIN_MAX := 5
 
 
 ## Run length: Game.run_seconds when set (> 0), else about three minutes.

@@ -11,6 +11,7 @@ const SKIP_GUARD := 1.5            # ignore an "a" still held from the dig
 const DRIVE_IN := 2.2
 const TRUCK_FROM := -60.0
 const TRUCK_AT := 92.0
+const TRUCK_AT_CONTEST := 58.0      # room for the top five in the middle
 const TRUCK_Y := 118.0             # the truck is drawn at 2x (96x48)
 const TIP_AT := 2.6
 const OUT_EVERY := 0.32
@@ -95,7 +96,7 @@ func _build() -> void:
 		var rv := RiderView.new()
 		add_child(rv)
 		rv.setup(ids[i].rider, ids[i].seat)
-		rv.position = Vector2(206 + i * 34, GROUND_Y - 8)
+		rv.position = Vector2(232 + i * 30 if Extras.contest else 206 + i * 34, GROUND_Y - 8)
 		rv.flip(i % 2 == 1)
 		dancers.append(rv)
 
@@ -130,7 +131,7 @@ func step(dt: float) -> void:
 	# The truck drives in, then tips.
 	var u := clampf(time / DRIVE_IN, 0.0, 1.0)
 	var eased := 1.0 - (1.0 - u) * (1.0 - u)
-	truck.position = Vector2(roundf(lerpf(TRUCK_FROM, TRUCK_AT, eased)), TRUCK_Y - (1 if u < 1.0 and int(time * 12.0) % 2 == 0 else 0))
+	truck.position = Vector2(roundf(lerpf(TRUCK_FROM, TRUCK_AT_CONTEST if Extras.contest else TRUCK_AT, eased)), TRUCK_Y - (1 if u < 1.0 and int(time * 12.0) % 2 == 0 else 0))
 	if not tipped and time >= TIP_AT:
 		tipped = true
 		truck.frame = 3
@@ -183,6 +184,7 @@ func step(dt: float) -> void:
 
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 

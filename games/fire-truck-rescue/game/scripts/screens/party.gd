@@ -178,6 +178,7 @@ func step(dt: float) -> void:
 			confetti.remove_at(i)
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 

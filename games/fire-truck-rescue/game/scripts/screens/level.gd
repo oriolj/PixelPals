@@ -130,6 +130,7 @@ func _ready() -> void:
 	cam_yaw = truck.yaw
 	cam_focus = truck.pos
 	Sfx.music("music_town")
+	Extras.run_begin()
 
 
 func _process(delta: float) -> void:
@@ -341,6 +342,7 @@ func step(dt: float) -> void:
 	_hydrants(dt)
 	_station(dt)
 	_end_check(dt)
+	Extras.run_show(contest_seconds())
 	cars.step(dt, truck.pos, siren_t > 0.0)
 	_camera(dt)
 	_update_views(dt)
@@ -360,6 +362,7 @@ func _pause_input() -> bool:
 		if Players.just_pressed(DRIVER, "a"):
 			paused = false
 		elif Players.just_pressed(DRIVER, "b"):
+			Extras.run_hide()
 			_leave("join")
 	return paused
 
@@ -703,7 +706,18 @@ func finish() -> void:
 			rescued += 1
 	Game.cats = rescued
 	Game.run_seconds = time
+	Extras.run_end(contest_seconds())
 	_leave("party")
+
+
+## The crew's time for the contest. The clock stops when the truck is parked;
+## what was left behind counts from the moment it is time to go home (the
+## stars tell a fire put out from one that fizzled).
+func contest_seconds() -> float:
+	if state == State.RUN:
+		return time
+	var missed := fires.size() - stars / Rules.STARS_PER_FIRE + cats.size() - cats_saved
+	return Rules.contest_seconds(time - park_t, missed)
 
 
 # ================================================================ camera + views

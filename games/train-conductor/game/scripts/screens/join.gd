@@ -59,6 +59,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):
+		hold = 0.0
+		return
 	var joined_now: Array[String] = []
 	for s in Players.SEAT_COUNT:
 		if Players.is_seated(s) and Players.just_pressed(s, "b"):
@@ -117,6 +120,7 @@ func join_device(d: String) -> int:
 
 func _continue() -> void:
 	hold = 0.0
+	Extras.run_hide()
 	Sfx.play("select")
 	next_screen = "select"
 	set_process(false)

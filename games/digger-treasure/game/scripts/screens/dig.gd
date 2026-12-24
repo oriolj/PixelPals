@@ -57,6 +57,8 @@ var finds: Array[Dictionary] = []
 ## Decorations: {node, t, life, kind, ...}
 var fx: Array[Dictionary] = []
 var in_truck := 0
+## The contest (Extras): points for what the crew dug up, nothing for the fountain.
+var score := 0
 
 ## Counters (tests and balancing).
 var booms := 0
@@ -113,6 +115,7 @@ func _ready() -> void:
 	_build()
 	Sfx.music("music_dig")
 	_set_music_db(MUSIC_DB)
+	Extras.run_begin()
 
 
 func _process(delta: float) -> void:
@@ -291,6 +294,7 @@ func step(dt: float) -> void:
 				return
 
 	_check_exposed()
+	Extras.run_show(score)
 	_update_treasures(dt)
 	_update_finds(dt)
 	_update_glints(dt)
@@ -325,6 +329,7 @@ func _set_paused(on: bool) -> void:
 
 func _back_to_join() -> void:
 	state = State.DONE
+	Extras.run_hide()
 	Players.reset()
 	Game.goto("join")
 
@@ -455,6 +460,8 @@ func _check_exposed() -> void:
 
 
 func _uncover(t: Dictionary) -> void:
+	if state == State.RUN:
+		score += Rules.treasure_points(time, run_len)
 	t.state = "pop"
 	t.t = 0.0
 	grid.dig_rect(t.rect)
@@ -541,6 +548,7 @@ func _start_celebration() -> void:
 func _finish() -> void:
 	state = State.DONE
 	Game.last_run_time = time
+	Extras.run_end(score)
 	Game.goto("party")
 
 

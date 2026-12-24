@@ -33,6 +33,8 @@ export interface World {
   fall: Map<number, { v: number; hop?: { x0: number; z0: number; x1: number; z1: number; t: number } }>;
   stripes: number;
   pieces: { part: number; yaw: number }[];
+  /** The crane or the turntable did part of the grown-up's work on this piece. */
+  helped: boolean;
   // decorating
   bags: [DecoKind[], DecoKind[]];
   cooldown: [number, number, number];
@@ -73,7 +75,7 @@ export function createWorld(seed: number, present: Present, rng: Rng): World {
       cursors: [newCursor(0, bag[0]), newCursor(1, bag[0])], ride: newRide(), stars: 0, done: false,
     },
     rng, events: [], lineup, inputs: [NEUTRAL, NEUTRAL, NEUTRAL], here: [...present], quiet: [0, 0, 0], nextId: 1,
-    queue: [[], []], spawnIn: [0, 0], patience: [0, 0], near: [0, 0], alone: [0, 0], hopV: [0, 0], fall: new Map(), stripes: 0, pieces: [],
+    queue: [[], []], spawnIn: [0, 0], patience: [0, 0], near: [0, 0], alone: [0, 0], hopV: [0, 0], fall: new Map(), stripes: 0, pieces: [], helped: false,
     bags: [[...bag], [...bag]], cooldown: [0, 0, 0], lastTrick: [-9, -9], duetRest: 0,
   };
 }

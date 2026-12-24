@@ -107,6 +107,7 @@ func _build_groom() -> void:
 		hooves.append(MARE_AT + (hp[i] if i < hp.size() else DEFAULT_HOOVES[i]))
 	groom = Grooming.new(patches, hooves, RACK_AT + Vector2(12, 8), BRUSH_REST)
 	groom.cat_at = Grooming.CAT_AT * Game.day_scale
+	groom.cat_comes = Extras.helper
 
 
 func _build_nodes() -> void:
@@ -262,7 +263,9 @@ func _foal_seat(dt: float) -> void:
 		if groom.move_brush(flick) != -1:
 			Sfx.play("whoosh", 1.6, -12.0)
 	if holding:
+		var dirty := groom.dirty_count()
 		_scrub(dt, 1.0)
+		Game.score(Game.POINTS.patch * (dirty - groom.dirty_count()))
 	elif auto:
 		_auto_hop_t += dt
 		if groom.brush == -1 or groom.is_clean(groom.brush):
@@ -348,6 +351,8 @@ func use_hand() -> void:
 	if spot.kind == "hoof":
 		if groom.pick_hoof(spot.i):
 			_hoof_picked(spot.i)
+			if rider_idle < Grooming.IDLE_ASSIST:
+				Game.score(Game.POINTS.hoof)
 	else:
 		if groom.put_saddle():
 			_saddle_fly = 0.0

@@ -152,3 +152,22 @@ func test_reef_map_homes_in_water_and_route_clear() -> void:
 			assert_false(reef.rect_hits(p, SubMotion.HIT), "route clear near %s" % p)
 	assert_lt(ReefMap.ambient_at(Vector2(1000, 330)).v, 0.4, "the trench is dark")
 	assert_gt(ReefMap.ambient_at(Vector2(200, 20)).v, 0.9, "the shallows are bright")
+
+
+# ---------------------------------------------------------------- the contest
+
+func test_contest_points_count_each_creature_once_by_its_best_photo() -> void:
+	assert_eq(Rules.contest_points({}, 300.0), 0, "nothing photographed: the time left is worth nothing")
+	assert_eq(Rules.contest_points({"crab": 0.0, "eel": 1.0}, 300.0), 25)
+	assert_eq(Rules.contest_points({"crab": 0.0, "whale": 1.0}, 300.0), 35)
+
+
+func test_contest_points_a_full_page_adds_the_time_left() -> void:
+	var best := {}
+	for id in Species.PAGE:
+		best[id] = 1.0
+	assert_eq(Rules.contest_points(best, 0.0), 180)
+	assert_eq(Rules.contest_points(best, 240.0), 260)
+	best.erase("crab")
+	best["whale"] = 1.0
+	assert_eq(Rules.contest_points(best, 240.0), 190, "the whale does not fill the page")

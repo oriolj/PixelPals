@@ -26,6 +26,13 @@ so the shy ones come out to dance.
 - Join screen: the Camera's B (Backspace) opens the album to browse (left /
   right turn to the whale page). **Parent reset**: the pilot holds Start + B
   (Esc + Q) for 3 seconds and the album is emptied.
+- **The contest** (off by default): on the join screen the pilot pushes UP, A
+  switches the trophy on or off, DOWN or B closes. With it on, the dive shows
+  the crew's points: 10 for each species photographed in this dive, 20 for the
+  whale, up to 5 more for a well centred photo, and with all 12 species the
+  time left counts too (1 point per 3 s). Repeats and empty photos are worth
+  nothing. The five best dives show in the sunset. They are kept apart from
+  the album, on this computer only.
 
 The album is saved in Godot's user folder
 (`~/.local/share/godot/app_userdata/Submarine Safari/album.json`), never in

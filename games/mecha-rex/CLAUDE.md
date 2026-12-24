@@ -12,6 +12,7 @@ Block kit: [../../shared/web/blocks/README.md](../../shared/web/blocks/README.md
 | `src/sim/` | pure, seeded, 60 Hz: `city.ts` deals the voxel city, `physics.ts` breaks it, `specials.ts` runs the landmarks, `body.ts` is where the mecha is solid, `index.ts` plays, `tuning.ts` has the numbers, `bot.ts` |
 | `src/view/` | Three.js on the kit's stage, sky and actors; own chunk mesher (lit windows, neon), loose pieces, mecha, effects, HUD |
 | `src/audio.ts` | sounds and a tune per time of day |
+| `src/contest.ts` | the contest's points, and when a run is kept |
 | `src/main.ts` | seats, join screen, sky choice, pause |
 
 Demo screens: `join`, `sunset`, `midnight`, `morning`, `day`, `party` (the party plays the whole run unseen first),
@@ -38,6 +39,13 @@ and, standing still to look at one thing, `super`, `dam`, `rocket`, `wheel`, `fi
   has something left standing at the end (bot runs destroy 70-85 %).
 - The view renders once per browser turn (a microtask), so captures that skip minutes stay fast.
 - The mecha turns a shoulder to us when it walks away (`face`, not `heading`), so snout and tail show.
+- The contest ([extras.ts](../../shared/web/runtime/extras.ts), kind `points`, off by default; no helper here).
+  Points = 1000 x `state.earned` / (total x `T.early`). `earned` is what fell while a grown-up drove: the autopilot that
+  takes over from a dead pad levels 70-80 % alone, so its part does not count. Once the city is down
+  (`state.clearedAt`) the points stop, times 1 + 0.005 for each second left of `RUN_SECONDS`. So ending early never
+  costs points and waiting never gives any: keep that if you change `T.early` or `T.runMin`. `keepScore` runs after
+  every tick and records at the `party` event. In `main.ts` the panel comes before the lobby and before the grown-up's
+  B (the sky). For scale: idle about 60, mashing about 100, the bot about 800, a tireless bot 1300-1600.
 
 ## Checks
 

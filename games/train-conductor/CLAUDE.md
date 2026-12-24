@@ -111,6 +111,19 @@ house, tree, fence, token); shapes in `scripts/vector/shapes.gd`
 (proposed for `shared/godot/vector/`). Menus: `join`, `select`, `party`,
 with `icons.gd` and `menu_train.gd` (the real TrainView on a straight).
 
+### The contest (shared `Extras`, off by default)
+
+`kind: points`, set up in `game_state.gd` (no helper here). The value is
+`Sim.score()`: `POINTS_RIDE` (10) per delivery + `POINTS_PERFECT` (5) per
+passenger delivered at a perfect stop (`perfect_rides`, not
+`perfect_stops`, so stopping again earns nothing) + `seconds_left` when the
+12th delivery ended the run (0 when time ended it). Hooks: `join.gd`
+(`join_step` before any input; `run_hide` when leaving), `level.gd`
+(`run_begin` in `_ready`, `run_show` every step, `run_end` just before the
+party, `run_hide` when left from the pause) and `party.gd` (`run_hide`).
+With bots a strong crew scores about 420, a weak one 300 to 350, an idle
+one 0. Tests: `tests/level/test_contest.gd`.
+
 ### Asset names (the art and audio contract)
 
 Everything but the riders is drawn in code. Sizes at 1280x720, world px:

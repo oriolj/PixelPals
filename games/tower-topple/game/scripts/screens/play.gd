@@ -48,6 +48,8 @@ var height := 0.0
 var peak := 0.0
 var flags := 0
 var stars := 0
+## The contest's result (Extras): see _counts().
+var points := 0
 var fallen := 0
 var heights: Array[int] = []
 ## Impulses applied to blocks (the toddler's early presses must never add any).
@@ -102,6 +104,7 @@ func _ready() -> void:
 	_refill_tray_all()
 	respawn_t = 0.3
 	Sfx.music("music_build")
+	Extras.run_begin()
 
 
 func _exit_tree() -> void:
@@ -259,6 +262,7 @@ func step(dt: float) -> void:
 	if Players.is_seated(TOPPLER) and Players.just_pressed(TOPPLER, "any") and not consumed.has(TOPPLER):
 		giggle_all()
 	track_blocks(dt)
+	Extras.run_show(points)
 	_update_views(dt)
 
 
@@ -593,8 +597,16 @@ func update_height(h: float) -> void:
 		cloud_line.reached = true
 
 
+## The contest stops counting when the button lights, so the toddler's topple
+## never costs a point and waiting never earns one. The crane alone earns nothing.
+func _counts() -> bool:
+	return not lit and Players.is_seated(BUILDER)
+
+
 func flag_reached(f: int) -> void:
 	stars += 1
+	if _counts():
+		points += 1
 	Sfx.play("flag_%d" % clampi(f, 1, 8))
 	var at := Vector2(Scenery.POLE_X - 16.0, pole.flag_y(f - 1))
 	fx.burst(at, 10, "star", 180.0, Color("#ffcd75"))
@@ -653,6 +665,8 @@ func clear_block(b: RigidBody2D, seconds: float) -> void:
 func light() -> void:
 	if lit:
 		return
+	if _counts():
+		points += Rules.spare_blocks(peak, drops)
 	lit = true
 	lit_t = 0.0
 	_chime_t = LIT_CHIME_EVERY
@@ -786,6 +800,7 @@ func _finish() -> void:
 	phase = Phase.DONE
 	Game.tower_heights = heights.duplicate()
 	Game.stars = stars
+	Extras.run_end(points)
 	next_screen = "party"
 	if auto_goto:
 		Game.goto.call_deferred("party")
@@ -869,6 +884,7 @@ func _back_to_join() -> void:
 	paused = false
 	PhysicsServer2D.set_active(true)
 	next_screen = "join"
+	Extras.run_hide()
 	Players.reset()
 	if auto_goto:
 		Game.goto.call_deferred("join")

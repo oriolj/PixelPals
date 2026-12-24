@@ -26,6 +26,15 @@ const LANDING_TRIES := 3
 ## Half-width of the pad zone that counts as on the pad.
 const PAD_HALF := 22.0
 
+## The contest's points: a can or a balloon is 1, a planet 3, and the landing
+## by the tries it took (nothing once the pad has to slide under the rocket).
+const PLANET_POINTS := 3
+const LANDING_POINTS := [5, 3, 1]
+
+
+static func landing_points(tries: int) -> int:
+	return LANDING_POINTS[tries] if tries < LANDING_POINTS.size() else 0
+
 
 static func scroll_speed(tank: float, boosting: bool) -> float:
 	var s := BASE_SCROLL * (EMPTY_FACTOR if tank <= 0.0 else 1.0)

@@ -170,5 +170,6 @@ func step(dt: float) -> void:
 	if time >= end_time() or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
 		next_screen = "select"
+		Extras.run_hide()
 		if auto_goto:
 			Game.goto.call_deferred("select")

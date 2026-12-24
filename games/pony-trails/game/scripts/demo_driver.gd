@@ -61,6 +61,8 @@ func start(start_screen: String) -> void:
 		"party":
 			fake_trail()
 			fake_show()
+	if start_screen != "join" and start_screen != "select":
+		Extras.run_begin()  # demos skip the select screen; kept in memory only
 	screen = start_screen
 	t = 0.0
 	if use_goto:
@@ -89,6 +91,7 @@ func fake_trail() -> void:
 	Game.day.flowers = 6
 	Game.day.lucky = 1
 	Game.day.clean_jumps = 5
+	Game.day.points = 34
 
 
 func fake_show() -> void:

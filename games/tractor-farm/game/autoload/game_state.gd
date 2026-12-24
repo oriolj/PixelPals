@@ -38,6 +38,7 @@ var _root: Node
 
 
 func _ready() -> void:
+	Extras.setup({"kind": "time", "hint_at": Vector2(311, 9), "hud_at": Vector2(292, 9), "board_at": Vector2(136, 62)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

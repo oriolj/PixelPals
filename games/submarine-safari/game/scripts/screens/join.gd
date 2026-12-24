@@ -90,6 +90,12 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):  # the grown-up's panel is open
+		hold = 0.0
+		reset_hold = 0.0
+		_prev_start = false
+		_prev_b = false
+		return
 	var joined_now: Array[String] = []
 	for s in [Players.Seat.GUNNER, Players.Seat.HONKER]:
 		if Players.is_seated(s) and Players.just_pressed(s, "b"):
@@ -183,6 +189,7 @@ func _continue() -> void:
 	hold = 0.0
 	Sfx.play("select")
 	next_screen = "select"
+	Extras.run_hide()
 	set_process(false)
 	if auto_goto:
 		Game.goto.call_deferred("select")
@@ -192,6 +199,7 @@ func _open_album() -> void:
 	Sfx.play("select")
 	Game.album_browse = true
 	next_screen = "album"
+	Extras.run_hide()
 	set_process(false)
 	if auto_goto:
 		Game.goto.call_deferred("album")

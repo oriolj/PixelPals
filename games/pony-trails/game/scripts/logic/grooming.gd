@@ -27,6 +27,8 @@ var saddled := false
 var ribbon := -1
 var carrots := 0
 var cat_at := CAT_AT
+## False = the cat never comes (the grown-up switched the helper off).
+var cat_comes := true
 var cat_active := false
 var _cat_t := 0.0
 ## What the cat finished last (a patch or hoof index).
@@ -224,7 +226,7 @@ func ready_to_go() -> bool:
 ## Called every frame with the stage time. After cat_at seconds the cat finishes
 ## one thing every CAT_EVERY s. Returns what it did ("" when nothing).
 func cat_step(time: float, dt: float) -> String:
-	if time < cat_at or ready_to_go():
+	if not cat_comes or time < cat_at or ready_to_go():
 		return ""
 	if not cat_active:
 		cat_active = true

@@ -19,4 +19,10 @@ Build a giant robot out of blocks, half each, then drive it together: one leg ea
 - **Leave**: hold Back/Select + Start for 1.5 s, or Ctrl+Q.
 - An empty seat plays itself, and a friend can join in the middle: press a button on another pad.
 
+**A score, if you want one** (off at first). The grown-up pushes the stick up on the join screen and switches the
+trophy with A; B closes the panel. The whole crew shares one score, up to 930, and the five best on this computer show
+while the giant sleeps. Points come from stomping on the flowers in turns with long, even strides, touching the lamps, doing the
+jobs' hand work soon, and dropping the heavy pieces soon. Hammering earns little, waiting earns nothing, and neither does
+what the game does by itself. A run you leave before the giant lies down does not count.
+
 `make start` plays, `make dev` is the live development server, `make help` lists the rest.

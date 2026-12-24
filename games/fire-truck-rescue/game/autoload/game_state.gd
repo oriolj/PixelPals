@@ -37,6 +37,8 @@ var _root: Node
 
 
 func _ready() -> void:
+	# The clock sits between the flame pips and the cat badges, the top five left of the station.
+	Extras.setup({"kind": "time", "hint_at": Vector2(312, 9), "hud_at": Vector2(234, 9), "board_at": Vector2(56, 72)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

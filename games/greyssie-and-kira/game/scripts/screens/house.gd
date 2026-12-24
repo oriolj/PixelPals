@@ -50,6 +50,8 @@ var rng := RandomNumberGenerator.new()
 var state := State.INTRO
 var state_t := 0.0
 var round_t := 0.0
+## Seconds of searching in the whole day, all rounds (the contest's value).
+var search_t := 0.0
 var time := 0.0
 var paused := false
 
@@ -122,6 +124,7 @@ func _ready() -> void:
 	house = Game.house
 	_build()
 	Game.new_day()
+	Extras.run_begin()
 	start_round(Game.round_index)
 
 
@@ -336,6 +339,8 @@ func step(dt: float) -> void:
 				_hide_cats()
 		State.SEARCH:
 			round_t += dt
+			search_t += dt
+			Extras.run_show(search_t)
 			_walker(dt)
 			for c in cats:
 				c.step(dt)
@@ -370,6 +375,7 @@ func _end_round() -> void:
 		if Game.demo:
 			print("DAY done after %d finds, %d gags, %d shakes" % [Game.finds.size(), gags, shakes])
 		Game.finish_day()
+		Extras.run_end(search_t)
 		Sfx.play("goodnight")
 		next_screen = "party"
 		if auto_goto:
@@ -927,6 +933,7 @@ func _pause_input() -> bool:
 			set_paused(false)
 		elif Players.just_pressed(Game.WALKER, "b"):
 			state = State.DONE
+			Extras.run_hide()
 			Players.reset()
 			next_screen = "join"
 			if auto_goto:

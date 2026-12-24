@@ -16,6 +16,9 @@ make launcher         # the game picker, fullscreen: any pad or the keyboard dri
   A (Enter or Space). The last game played comes first.
 - **Leave a game** from the sofa: hold **Back/Select + Start** on any pad for
   1.5 s, or press **Ctrl+Q**. You land back in the launcher on the same card.
+- **Scores and helpers are optional.** On a game's join screen the grown-up pushes **up**: the
+  trophy or clock switches a score or timer with a local top five (off at first), and the animal, in the
+  four games that have one, switches the helper character. Paint Party and Garage Band have no scores.
 - **Switch off**: the "Turn off" card at the end, hold A for 2 s.
 - `make install-desktop` adds "Couch Games" to the desktop menu. Details:
   [launcher/README.md](launcher/README.md).

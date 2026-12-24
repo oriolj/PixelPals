@@ -56,7 +56,7 @@ the tmux targets live in the root Makefile.
 
 ## Architecture: the contracts
 
-Autoloads (`game/autoload/`). `players.gd`, `art.gd` and `sfx.gd` are **symlinks into
+Autoloads (`game/autoload/`). `players.gd`, `art.gd`, `sfx.gd` and `extras.gd` are **symlinks into
 `../../shared/godot/autoload/`**, so edit them there, where the change reaches every game.
 `game_state.gd` belongs to this game:
 
@@ -100,6 +100,20 @@ Autoloads (`game/autoload/`). `players.gd`, `art.gd` and `sfx.gd` are **symlinks
   `Sfx.stop_music()`, `Sfx.muted`.
   Files are `game/audio/<name>.wav` or variants `<name>_1.wav`,
   `<name>_2.wav`… A missing file is a no-op.
+
+- **Extras** (`extras.gd`, a symlink too): the optional contest, `points` here; no
+  helper. The contract is in its header.
+  - Hooks: `setup` in `game_state.gd`; `join_step` first in the join screen's
+    `_handle_input`; `run_begin` / `run_show` / `run_end` in `level.gd`
+    (`_ready`, `step`, `_finish`); `run_hide` when join, a paused run or the party
+    is left.
+  - The value is `level.points`, not `stars`: stars are partly luck, and an idle
+    solo driver gets about 180 of a possible 245. `_score_pop` gives 1, 2, 3, 4, 5, 5…
+    along `chain` (a miss: one step back; a bump or an escaped target: 0); a
+    big star is `BIG_STAR_VALUE`; a solo turret's pop is 1 if the driver steered
+    since the last one, else 0. The celebration's free pops count for nothing.
+  - Measured with bots over 3-minute runs: idle 0-20, fire held down 90-140,
+    random play 110-170, a solo driver who dodges well about 157, careful aim 440-495.
 
 ### Asset names (the art and audio contract)
 

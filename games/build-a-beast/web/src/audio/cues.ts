@@ -46,7 +46,7 @@ export function audioCues(): AudioCue[] {
   const block = 'red' as unknown as Extract<GameEvent, { type: 'click' }>['block'];
   const click = (kid: KidIndex, note: number, last = false, finish: Extract<GameEvent, { type: 'click' }>['finish'] = 'match'): GameEvent =>
     ({ type: 'click', kid, note, last, ...at, block, finish });
-  const burst = (kid: KidIndex, front: boolean, own: boolean): GameEvent => ({ type: 'burst', kid, ...at, block, count: 8, front, own });
+  const burst = (kid: KidIndex, front: boolean, own: boolean): GameEvent => ({ type: 'burst', kid, ...at, block, count: 8, front, own, bonus: false });
 
   for (const seat of [0, 1, 2] as const) {
     const who = ['grownup', 'blue', 'orange'][seat];
@@ -78,8 +78,8 @@ export function audioCues(): AudioCue[] {
   fx('crane-bring', 1, { 0: [{ type: 'craneBring', part: 1 }] });
   fx('crane-drop', 1, { 0: [{ type: 'craneDrop' }] });
   fx('crane-bounce', 1.2, { 0: [{ type: 'craneBounce' }] });
-  fx('crane-perfect', 2.5, { 0: [{ type: 'craneLand', perfect: true, ...at }] });
-  fx('crane-good', 1.5, { 0: [{ type: 'craneLand', perfect: false, ...at }] });
+  fx('crane-perfect', 2.5, { 0: [{ type: 'craneLand', perfect: true, own: true, ...at }] });
+  fx('crane-good', 1.5, { 0: [{ type: 'craneLand', perfect: false, own: true, ...at }] });
   fx('horn', 2, { 0: [{ type: 'horn' }], 1: [{ type: 'horn' }], 1.15: [{ type: 'horn' }], 1.3: [{ type: 'horn' }] });
   fx('complete', 2.5, { 0: [{ type: 'complete', index: 0 }] });
   fx('duet', 2.5, { 0: [{ type: 'duet', figure: 0 }] });
@@ -132,7 +132,7 @@ export function audioCues(): AudioCue[] {
         if (f % 8 === 0) e.push(click(1, (f / 8) % 11, (f / 8) % 11 === 10, f % 3 ? 'repaint' : 'match'));
         if (f % 77 === 0) e.push(burst(0, true, true), { type: 'cubeLand', kid: 1, x: 6, z: 5, block });
         if (f % 9 === 0) e.push({ type: 'call', kid: 1, id: 2 }, { type: 'hop', kid: 0 });
-        if (f % 300 === 0) e.push({ type: 'craneLand', perfect: true, ...at });
+        if (f % 300 === 0) e.push({ type: 'craneLand', perfect: true, own: true, ...at });
         if (f % 240 === 0) e.push({ type: 'horn' }, { type: 'craneDrop' });
       }
       a.update(s, e, false);

@@ -30,6 +30,8 @@ var current_name := ""
 
 
 func _ready() -> void:
+	# The counter sits on the ground row; the top five right of the dancers.
+	Extras.setup({"kind": "points", "hud_at": Vector2(160, 172), "board_at": Vector2(266, 100)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

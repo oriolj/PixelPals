@@ -36,6 +36,7 @@ export function updateCrane(w: World, dt: number): void {
   const { state, events } = w, c = state.crane, press = w.inputs[0].aPressed;
   const helping = c.phase === 'hang' && (c.tries >= CRANE.helpTries || c.time > CRANE.helpAfter);
   const goal = c.phase === 'hang' && (alone(w) || helping) ? c.yaw : alone(w) && c.phase === 'idle' ? emptySide(w) : null;
+  if (c.phase === 'hang' && goal !== null) w.helped = true;
   turnTable(w, dt, goal);
   c.time += dt;
   const off = Math.abs(wrap(state.turn - c.yaw));
@@ -48,6 +49,7 @@ export function updateCrane(w: World, dt: number): void {
     if (w.pieces.length && state.phaseTime > 3 && progress(w) >= (CRANE.at[total]?.[total - w.pieces.length] ?? 0.5)) {
       const next = w.pieces.shift()!;
       Object.assign(c, { part: next.part, yaw: state.turn + next.yaw, tries: 0, sway: 0, lift: CRANE.highLift });
+      w.helped = false;
       phase('bring');
       events.push({ type: 'craneBring', part: c.part });
     }
@@ -96,6 +98,6 @@ function land(w: World, off: number): void {
   });
   const perfect = off < CRANE.perfectYaw && Math.abs(c.sway) < CRANE.perfectSway;
   if (perfect) state.stars += 3;
-  events.push({ type: 'craneLand', perfect, x: at.x / n, y: n ? at.y / n : TABLE_H, z: at.z / n });
+  events.push({ type: 'craneLand', perfect, own: !w.helped, x: at.x / n, y: n ? at.y / n : TABLE_H, z: at.z / n });
   state.crane = newCrane();
 }

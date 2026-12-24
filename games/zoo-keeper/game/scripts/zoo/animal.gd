@@ -29,6 +29,8 @@ var spot := Vector2.ZERO
 
 var hungry := false
 var wrong_tries := 0
+## Seconds hungry so far (after a meal: how long that hunger lasted).
+var waited := 0.0
 var meals := 0
 
 ## Current action: "" (none), "eat", "sniff", "shake", "sing", "dance".
@@ -69,6 +71,7 @@ func setup(animal_kind: String, area: Rect2, gate_pos: Vector2, seed_value: int)
 func make_hungry() -> void:
 	hungry = true
 	wrong_tries = 0
+	waited = 0.0
 	Props.bubble_hint(bubble, Rules.right_food(kind), false)
 	Sfx.play("bubble_pop", 1.0 + rng.randf() * 0.1)
 
@@ -146,6 +149,8 @@ func _length(a: String) -> float:
 ## beat: the music clock in beats (for dances); keeper_x: world x to look at.
 func update(dt: float, beat: float, keeper_x: float) -> void:
 	_time += dt
+	if hungry:
+		waited += dt
 	if action != "":
 		action_t += dt
 		if action == "eat" and fmod(action_t, 0.5) < dt and action_t > 0.2 and action_t < EAT_SECONDS - 0.3:

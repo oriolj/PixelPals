@@ -45,7 +45,7 @@ customers, about 5 minutes. Personal (oriolj) scope. Load the
 
 ## Architecture: the contracts
 
-Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are **symlinks
+Autoloads (`game/autoload/`): `players.gd`, `extras.gd`, `art.gd`, `sfx.gd` are **symlinks
 into `../../shared/godot/autoload/`** (edit them in `shared/`, then run `make test` at the root; `Art` is unused,
 the art is vector code). `game_state.gd` is this game's:
 
@@ -119,6 +119,26 @@ Sounds (`game/audio/`, made by `tools/sfx.py`, `make sfx`): `pour`,
   back to join.
 - **party**: the six guests with their towers, the giant flip, confetti;
   12 s or the cook's "a".
+
+### The contest (shared `Extras`, kind `points`, off by default)
+
+- **Value**: `rules.points`, counted in `rules.gd` whether the contest is on
+  or not; nothing in the kitchen reads it. `_score_catch`: 3 / 2 / 1 by the
+  distance to the pan's middle (`CATCH_NEAR`). `_score_miss`: 0, or
+  `POINTS_NO_CHANCE` when no pan position could have caught it. `_stick`:
+  `POINTS_TOPPING` per different topping on a plate (`plate_kinds`); customers'
+  own sprinkles do not count.
+- **Mashing is neutral**: only the `customers_target` plates owed count
+  (`_scoring()`), so a round always has the same 36 landings however fast the
+  flipper is. Spins and time are never scored. Keep it so
+  (`test_mashing_the_flips_neither_adds_nor_costs_points`).
+- **Hooks**: `Game._ready` (setup and positions), `join.gd` `_handle_input`
+  (the panel, before any other input; `run_hide` in
+  `_continue` takes the corner hint away), `kitchen.gd` (`run_begin` in `_ready`,
+  `run_show` in `step`, `run_end` in `_finish`, `run_hide` when left from the
+  pause), `party.gd` (`run_hide` when it ends). Tests: `test_contest.gd`.
+- Watch it with `../../.tools/godot --path game -- --demo=kitchen --contest`; a demo
+  keeps its result in memory only.
 
 ## Local divergences from shared/
 

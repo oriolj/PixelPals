@@ -16,11 +16,20 @@ const GLINT_REVEAL_CELLS := 12      # a treasure glints through this much dirt
 const GLINT_NEAR_PX := 110.0        # ...or when the digger is this close
 const GLINT_EVERY := 2.0
 const CAMERA_LEAD_PX := 36.0
+const TREASURE_POINTS := 10         # the contest: a treasure the crew dug up...
+const EARLY_POINTS := 40            # ...plus up to this much, the earlier the better
 
 
 ## Run length: Game.run_seconds when set (> 0), else five minutes.
 static func run_length(override_seconds: float) -> float:
 	return override_seconds if override_seconds > 0.0 else RUN_SECONDS
+
+
+## The contest's points for a treasure dug up `time` seconds into the run: 50 at
+## the very start, falling (fast at first, so that good crews differ) to 10 at the limit.
+static func treasure_points(time: float, run_len: float) -> int:
+	var left := clampf(1.0 - time / run_len, 0.0, 1.0)
+	return TREASURE_POINTS + int(EARLY_POINTS * left * left)
 
 
 ## A stick reading snapped to exactly one of the four directions, or `keep`

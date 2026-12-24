@@ -58,6 +58,11 @@ var run_len := Rules.DEFAULT_RUN_SECONDS
 var stars := 0
 ## Stars already popped and flying to the tub (counted at the end anyway).
 var pending := 0
+## The contest (Extras). Not the stars: those are partly luck, and holding fire
+## or an idle solo driver's turret earns nearly all of them. See _score_pop.
+var points := 0
+var chain := 0
+var steered := false
 
 var tub_pos := Vector2(80, 90)
 var knock := Vector2.ZERO
@@ -107,6 +112,7 @@ func _ready() -> void:
 	run_len = Rules.run_length(Game.run_seconds)
 	_build()
 	Sfx.music("music_level")
+	Extras.run_begin()
 
 
 func _process(delta: float) -> void:
@@ -239,6 +245,7 @@ func step(dt: float) -> void:
 	_update_floaters(dt)
 	_update_fx(dt)
 	_place_nodes()
+	Extras.run_show(points)
 
 
 ## Pause belongs to the driver only. Returns true while paused.
@@ -264,12 +271,15 @@ func _set_paused(on: bool) -> void:
 
 func _back_to_join() -> void:
 	state = State.DONE
+	Extras.run_hide()
 	Players.reset()
 	Game.goto("join")
 
 
 func _move_tub(dt: float) -> void:
-	tub_pos += Players.move(DRIVER) * TUB_SPEED * dt + knock * dt
+	var steer := Players.move(DRIVER)
+	steered = steered or steer != Vector2.ZERO
+	tub_pos += steer * TUB_SPEED * dt + knock * dt
 	knock = knock.move_toward(Vector2.ZERO, 360.0 * dt)
 	tub_pos.x = clampf(tub_pos.x, 26.0, W - 26.0)
 	tub_pos.y = clampf(tub_pos.y, TOP_Y + 14.0, GROUND_Y - 14.0)
@@ -362,6 +372,7 @@ func hit_tub(cloud: Dictionary) -> void:
 		return
 	var lost := stars - Rules.stars_after_hit(stars)
 	stars -= lost
+	chain = 0
 	invuln = INVULN_SECONDS
 	var away := signf(tub_pos.x - cloud.pos.x)
 	knock = Vector2((away if away != 0.0 else -1.0) * 150.0, signf(tub_pos.y - cloud.pos.y) * 60.0)
@@ -424,6 +435,8 @@ func spawn_big_star() -> void:
 
 func _collect_big_star() -> void:
 	big_star.collecting = true
+	if state == State.RUN:  # the one given away at the end does not count
+		points += BIG_STAR_VALUE
 	Sfx.play("star", 1.5)
 
 
@@ -449,6 +462,8 @@ func _update_targets(dt: float) -> void:
 				t.vel.y = clampf(tub_pos.y - t.pos.y, -8.0, 8.0)
 			t.pos += t.vel * dt
 		if t.pos.x < -30 or t.pos.x > W + 40 or t.pos.y < -30 or t.pos.y > H + 20:
+			if t.pos.x < -30:
+				chain = 0
 			t.node.queue_free()
 			targets.remove_at(i)
 
@@ -470,12 +485,28 @@ func _update_bullets(dt: float) -> void:
 				hit = j
 				break
 		if hit != -1:
+			_score_pop()
 			pop(targets[hit])
 			b.node.queue_free()
 			bullets.remove_at(i)
 		elif b.pos.x < -8 or b.pos.x > W + 8 or b.pos.y < -8 or b.pos.y > H + 8:
+			chain = maxi(0, chain - 1)
 			b.node.queue_free()
 			bullets.remove_at(i)
+
+
+## Contest points for a shot that hit: 1, 2, 3, 4, then 5 each while the chain
+## lasts. A miss takes one step off it; a bump or an escaped target ends it.
+## Alone, the turret aims by itself: 1 each, and only if the driver steered.
+func _score_pop() -> void:
+	if state != State.RUN:
+		return
+	if Players.is_seated(GUNNER):
+		chain = mini(chain + 1, Rules.CHAIN_MAX)
+		points += chain
+	elif steered:
+		points += 1
+	steered = false
 
 
 ## A balloon or a cloud pops: confetti plus 1-3 stars flying to the tub.
@@ -591,6 +622,7 @@ func _start_celebration() -> void:
 func _finish() -> void:
 	state = State.DONE
 	Game.stars = stars + pending + (BIG_STAR_VALUE if big_star else 0)
+	Extras.run_end(points)
 	Game.goto("party")
 
 

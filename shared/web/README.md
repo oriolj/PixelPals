@@ -5,7 +5,7 @@
 | `input/` | seats, pads, keyboard blocks, scripted devices, the quit combo | `shared/godot/autoload/players.gd` |
 | `audio/` | synthesized sounds and music (WebAudio) | `shared/godot/autoload/sfx.gd` |
 | `host/` | `play.mjs`: build if stale, serve on localhost, run Chromium fullscreen, quit | the Godot runtime |
-| `runtime/` | `run.ts`: the loop, fixed tick, quit ring, URL parameters, `window.__game`; `quality.ts` | the Godot main loop, demo mode |
+| `runtime/` | `run.ts`: the loop, fixed tick, quit ring, URL parameters, `window.__game`; `quality.ts`; `extras.ts` | the Godot main loop, demo mode |
 | `rng.ts` | seeded randomness | |
 | `tools/` | captures, sound rendering, virtual gamepads | `shared/tools/shots.py` |
 | `game.mk` | every make target of a web game | |
@@ -53,6 +53,13 @@ Use `Lobby` for the join screen and `Session` for the run, never your own copy: 
 rules that keep a child from starting, pausing or losing a run. See
 `games/giant-snowball/web/src/main.ts`. The press that takes a seat does nothing else; Start on a
 pad arrives 0.1 s late, so that Back+Start is never also a pause.
+
+## runtime/extras.ts: the optional contest and the helper switch
+
+One `Extras` per game: the grown-up's panel on the join screen, the score or timer, the local top
+five. Its header is the manual. It draws on its own canvas above the game's. Results are in
+`localStorage`, which belongs to an address, so `play.mjs` gives every game its own fixed port
+(`portOf(slug)`); if that port is taken the game still starts, without the saved results.
 
 ## audio/synth.ts
 

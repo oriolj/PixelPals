@@ -49,7 +49,7 @@ SHOT_SECONDS=60` · `make shots` · `make editor` · `make export-linux`
 
 ## Architecture: the contracts
 
-Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
+Autoloads (`game/autoload/`): `players.gd`, `extras.gd`, `art.gd` and `sfx.gd` are
 **symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
@@ -59,7 +59,15 @@ Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
   score, frame) -> is_new`, `has`, `count`, `add_bonus`, `bonus`, `save`,
   `reset`. Stored with `scripts/save.gd` as versioned JSON in `user://`,
   safe on corrupt files (kept aside as `.bad`).
-- `Game.session`: this run's `new`, `repeats`, `seen`, `bonus`, `whale`.
+- `Game.session`: this run's `new`, `repeats`, `seen`, `bonus`, `whale`, and
+  `best` (id -> best centred photo of this run, for the contest).
+- The contest (shared `Extras`, kind `points`, off by default; no helper
+  here): `join.gd` calls `Extras.join_step` first; `level.gd` begins the run in
+  `_ready`, shows `points` every frame, and records in `_show_result()` when
+  the sunset starts, with the board beside the sub for `END_SUNSET_BOARD`
+  seconds instead of `END_SUNSET`. Leaving from the pause records nothing. The
+  value is `Rules.contest_points(session.best, seconds left)`: this dive only,
+  never the album.
 - `Game.run_seconds` (0 = 6 minutes), `Game.album_browse`, demo flags
   `--demo[=screen]`, `--album=reset` (demo album only), `--mute`.
 

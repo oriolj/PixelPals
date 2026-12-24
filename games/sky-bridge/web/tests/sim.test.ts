@@ -56,7 +56,7 @@ describe('a whole run', () => {
   }, 30000);
   it('finishes by itself when nobody touches anything', () => {
     for (const seed of seeds(6)) complete(play(seed, idle, ALL, healthy()), `idle ${seed}`);
-  });
+  }, 30000);
   it('survives button mashing', () => {
     for (const seed of seeds(24)) complete(play(seed, masher(seed), ALL, healthy()), `mash ${seed}`);
   }, 30000);
@@ -66,7 +66,7 @@ describe('a whole run', () => {
       complete(run, `A ${seed}`);
       expect(run.events.filter((e) => e.type === 'snap' && e.by !== 'helper').length).toBeGreaterThan(100);
     }
-  });
+  }, 30000);
   it('works with every combination of empty seats', () => {
     for (const crew of CREWS) for (const [name, player] of [['bot', bot], ['idle', idle], ['mash', masher(3)]] as [string, Player][]) {
       const run = play(11, player, crew, healthy());

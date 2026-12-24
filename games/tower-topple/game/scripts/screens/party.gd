@@ -13,6 +13,8 @@ const SKIP_GUARD := 1.0
 const FIRST_POP := 0.8
 const POP_EVERY := 0.22
 const COL_X: Array[float] = [200.0, 320.0, 440.0]
+## With the contest on, the towers make room for the top five on the right.
+const CONTEST_SHIFT := -50.0
 const STAGE_Y := 300.0
 const BLOCK_H := 24.0
 const KINDS: Array[String] = ["square", "plank", "arch", "tall", "roof", "square", "plank", "arch"]
@@ -36,6 +38,7 @@ var _pop_t := FIRST_POP
 var _pop_col := 0
 var _confetti_t := 0.0
 var confetti_tex: Texture2D
+var shift := CONTEST_SHIFT if Extras.contest else 0.0
 
 
 func _ready() -> void:
@@ -48,6 +51,8 @@ func _ready() -> void:
 	confetti_tex = ImageTexture.create_from_image(img)
 	var ids := dancers()
 	var xs := [70.0, 570.0, 120.0, 520.0, 30.0, 610.0]
+	if shift != 0.0:
+		xs = [70.0, 570.0, 520.0]
 	for i in ids.size():
 		var r := Art.sprite(ids[i], Game.rider_color(ids[i]), Vector2i(16, 16))
 		r.scale = Vector2(3, 3)
@@ -103,6 +108,7 @@ func step(dt: float) -> void:
 	queue_redraw()
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(Players.Seat.DRIVER, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 
@@ -162,7 +168,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, i * 360.0 / bands, 640, 360.0 / bands + 1), c)
 	# Spotlights.
 	for i in 3:
-		var x: float = COL_X[i]
+		var x: float = COL_X[i] + shift
 		var sway := sin(time * 1.3 + i) * 30.0
 		draw_colored_polygon(PackedVector2Array([Vector2(x + sway - 14, 0), Vector2(x + sway + 14, 0),
 			Vector2(x + 60, STAGE_Y), Vector2(x - 60, STAGE_Y)]), Color(1, 1, 0.8, 0.12))
@@ -172,7 +178,7 @@ func _draw() -> void:
 	draw_line(Vector2(0, STAGE_Y), Vector2(640, STAGE_Y), Vec.INK, 3.0, true)
 	# The three towers.
 	for i in 3:
-		var x: float = COL_X[i]
+		var x: float = COL_X[i] + shift
 		var base := Vec.translated(Vec.rounded_rect(80, 12, 4), Vector2(x, STAGE_Y - 4))
 		Vec.draw_shape(self, base, Color("#566c86"))
 		for k in shown[i]:

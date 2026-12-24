@@ -66,6 +66,11 @@ static func should_light(height: float, drops: int, build_time: float, tower_sec
 	return height >= CLOUD_HEIGHT or drops >= MAX_DROPS or build_time >= tower_seconds
 
 
+## Contest points for a tower that reached the clouds: the blocks it did not need.
+static func spare_blocks(top: float, drops: int) -> int:
+	return maxi(0, MAX_DROPS - drops) if top >= CLOUD_HEIGHT else 0
+
+
 static func is_collapse(fallen_from_tower: int, tower_blocks: int) -> bool:
 	if fallen_from_tower >= COLLAPSE_FALLEN:
 		return true

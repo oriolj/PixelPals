@@ -75,6 +75,7 @@ func _ready() -> void:
 	_apply_setup()
 	Sfx.music("music_rails")
 	_start_chuff()
+	Extras.run_begin()
 
 
 func _build() -> void:
@@ -211,6 +212,7 @@ func step(delta: float) -> void:
 	_follow(delta)
 	fx.chimney(train_view.chimney_position(), absf(sim.train.speed))
 	_audio(delta)
+	Extras.run_show(sim.score())
 	if sim.ended:
 		_finale(delta)
 
@@ -226,6 +228,7 @@ func _pause_input() -> bool:
 		if Players.just_pressed(driver, "a"):
 			_set_paused(false)
 		elif Players.just_pressed(driver, "b"):
+			Extras.run_hide()
 			_leave("join")
 	return paused
 
@@ -382,4 +385,5 @@ func _finale(delta: float) -> void:
 		Game.deliveries.assign(sim.deliveries)
 		Game.perfect_stops = sim.perfect_stops
 		Game.stars = sim.deliveries.size() + sim.perfect_stops
+		Extras.run_end(sim.score())
 		_leave("party")

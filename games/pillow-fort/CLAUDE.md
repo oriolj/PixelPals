@@ -101,6 +101,23 @@ Fort pieces (`game/scripts/fort/`, preloaded, no `class_name`):
 - `scripts/demo_driver.gd` — scripted seats for every screen (see its header
   for the fort script).
 
+### The contest (`Extras`)
+
+The shared panel, score and top five ([extras.gd](../../shared/godot/autoload/extras.gd);
+off by default, no helper switch here because no character helps). Kind `points`:
+
+- `fort.gd` `toy_worth(i)`, added to `score` in `lift()`: `max(5, 45 - whole seconds
+  since the last find)`, doubled when the flashlight (slot 0) is on the spot. At most 720.
+  It reaches the least at 40 s, just before the hint glows (45 s). Empty lifts cost nothing (the
+  surprises are the fun of them), the toddler changes nothing, and `_walkout()` never
+  goes through `lift()`, so those toys give 0. Not a clock: racing is wrong at bedtime,
+  and lifting all 14 spots in the dark would be the fastest round.
+- Hooks: `setup` in `game_state.gd` `_ready`; `join_step` first in `join.gd`
+  `_handle_input` (`run_hide` in `_continue`, or the corner hint would stay on select);
+  `run_begin` in the fort's `_ready`, `run_show` in `lift()`, `run_end` in `_finish()`,
+  `run_hide` when the pause menu leaves. `party.gd` hides the top five when the lamp
+  dims (9 s) or when it is skipped, so the yawn stays quiet.
+
 ### Asset names (the art and audio contract)
 
 Sprites: `tools/sprites.py` (generators) plus `art_src/*.txt` grids, Sweetie 16,

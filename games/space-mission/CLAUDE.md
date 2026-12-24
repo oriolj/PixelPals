@@ -61,7 +61,7 @@ seat completes itself after 5 s. Personal (oriolj) scope.
 
 ## Architecture: the contracts
 
-Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
+Autoloads (`game/autoload/`): `players.gd`, `extras.gd`, `art.gd` and `sfx.gd` are
 **symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
@@ -82,10 +82,23 @@ Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
   party -> select. Headless runs take no photos (the dummy renderer has no
   pixels); tests inject `capture_source`.
 
+- The contest (shared `Extras` autoload, kind `points`, off by default; no
+  helper): `join.gd` calls `Extras.join_step` before its own input. The select
+  screen calls `Game.begin_contest()`, which only begins a run when the mission
+  starts in orbit, so a shortened mission is never measured or kept. Jobs call
+  `Game.add_score(base, seconds, quick)`: base points plus up to as many again
+  for speed. A module is 20 (timed from when it drifts in, `MODULE_QUICK`), a
+  touchdown the Pilot lowered 20 (`TOUCHDOWN_QUICK`), a rock 10 (timed from the last rock,
+  `ROCK_QUICK`); 500 at most. Work that completed itself is 0: a module grabbed
+  or fitted while both the autopilot and the arm ran alone, an auto touchdown, an
+  auto-drilled rock (with no Arm seat the driving counts instead). Photos never
+  count, or the toddler's mashing would. `mars.gd` `_finish` ends the run, the
+  party shows the top five, and `Game.goto` to join or select hides it.
+
 Tests (`game/tests/`, GUT): `logic/` (IK, flight, station, terrain,
 rover, helicopter, landing beats, photos), `stages/` (orbit, mars, the flow:
 stage select, seat fall-backs, the Pilot-only pause, the toddler never
-changing the outcome), `menus/` (join, select, demo driver), `test_players`.
+changing the outcome; the contest), `menus/` (join, select, demo driver), `test_players`.
 `tests/helpers.gd` drives a screen frame by frame with scripted seats.
 
 Logic (`game/scripts/logic/`, node-free, unit tested):

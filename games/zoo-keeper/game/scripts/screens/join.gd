@@ -8,6 +8,8 @@ extends Node2D
 ##   fills around the keeper panel), then Game.goto("select").
 ## - kb:2 (Space + every loose key) is the toddler block: it prefers the
 ##   SINGER seat, and yields a lower seat to a real device when seats are full.
+## - The keeper's UP opens the shared extras panel (Extras.join_step), which then
+##   has all the input.
 ## No text: seat colours, role icons, device icons and a key-shape legend.
 
 const VA := preload("res://scripts/vector/vector_art.gd")
@@ -60,7 +62,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_handle_input(delta)
+	if Extras.join_step(delta):
+		hold = 0.0
+	else:
+		_handle_input(delta)
 	for s in Players.SEAT_COUNT:
 		_bounce[s] = maxf(0.0, _bounce[s] - delta)
 	_layout()
@@ -129,6 +134,7 @@ func _continue() -> void:
 	hold = 0.0
 	Sfx.play("select")
 	next_screen = "select"
+	Extras.run_hide()  # the hint stays behind
 	set_process(false)
 	if auto_goto:
 		Game.goto.call_deferred("select")

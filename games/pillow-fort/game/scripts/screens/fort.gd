@@ -41,6 +41,11 @@ const FLASH_SMOOTH := 9.0
 const UNDER_LIGHT := 16.0
 const WALK_EVERY := 0.6
 const SURPRISES: Array[String] = ["sock", "sleepy_mouse", "cookie"]
+## The contest (Extras, off by default): what one found toy is worth. It starts at
+## TOY_BEST and loses a point a second since the last find, down to TOY_LEAST
+## just before the glow comes; twice that when the flashlight is on it. Empty spots cost nothing.
+const TOY_BEST := 45
+const TOY_LEAST := 5
 const SPOT_SIZES := {
 	"pillow_a": Vector2i(24, 16), "pillow_b": Vector2i(20, 16), "blanket_fold": Vector2i(24, 16),
 	"box": Vector2i(16, 16), "curtain": Vector2i(16, 24), "bed_edge": Vector2i(32, 16),
@@ -94,6 +99,7 @@ var twinkle_t := 0.0
 var cheer_t := 0.0
 var lights: Array[Dictionary] = []
 var lift_count := 0
+var score := 0
 
 # nodes
 var mask: ColorRect
@@ -122,6 +128,7 @@ func _ready() -> void:
 	_build()
 	hide_toys()
 	Sfx.music("music_fort")
+	Extras.run_begin()
 	if Game.light_check:
 		_light_check_t = 0.0
 
@@ -344,6 +351,8 @@ func lift(i: int) -> Dictionary:
 	Sfx.play("lift", rng.randf_range(0.9, 1.1))
 	if s.toy != "":
 		var toy: String = s.toy
+		score += toy_worth(i)
+		Extras.run_show(score)
 		s.toy = ""
 		s.found = true
 		found.append(toy)
@@ -365,6 +374,12 @@ func lift(i: int) -> Dictionary:
 	surprises.append({"node": n, "t": 0.0, "dur": 1.8, "base": base})
 	Sfx.play("mouse_squeak" if kind == "sleepy_mouse" else "surprise", rng.randf_range(0.95, 1.08))
 	return {"surprise": kind}
+
+
+## Points for finding the toy in spot `i` now. Toys that walk out are never lifted: nothing.
+func toy_worth(i: int) -> int:
+	var worth := maxi(TOY_LEAST, TOY_BEST - int(since_find))
+	return worth * 2 if flash_amount(Vector2(spots[i].pos)) > 0.0 else worth
 
 
 func _next_surprise() -> String:
@@ -516,6 +531,7 @@ func _finish() -> void:
 	state = State.DONE
 	Game.toys_found = basket.duplicate()
 	Game.round_time = time
+	Extras.run_end(score)
 	next_screen = "party"
 	set_process(false)
 	if auto_goto:
@@ -541,6 +557,7 @@ func _pause_input() -> bool:
 			_set_paused(false)
 		elif Players.just_pressed(ADULT, "b"):
 			state = State.DONE
+			Extras.run_hide()
 			Players.reset()
 			next_screen = "join"
 			if auto_goto:

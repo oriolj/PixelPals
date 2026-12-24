@@ -5,6 +5,7 @@
  */
 import { Players } from '@shared/input/players.ts';
 import { paceOf } from '@shared/blocks/index.ts';
+import { Extras } from '@shared/runtime/extras.ts';
 import { Lobby, Session } from '@shared/runtime/lobby.ts';
 import { run, urlOptions, type Press } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
@@ -14,6 +15,8 @@ import { createSim, MOMENTS, startAt, type Moment, type Seats } from './sim/inde
 import { createView } from './view/index.ts';
 
 const SEATS: Seat[] = [0, 1, 2];
+/** The little bird, for the switch on the join screen. */
+const BIRD = ['..g.g....', '...g.....', '..ppppp..', '.ppwkpp..', '.ppppppoo', 'ppqqqpp..', '.pqqqpp..', '..ppppp..'];
 
 const options = urlOptions();
 const players = new Players();
@@ -26,17 +29,20 @@ let joinDemo = -1;          // seconds into the scripted join screen, -1 = real 
 const sit = (seat: number) => audio.join(seat as Seat);
 const lobby = new Lobby(players, sit);
 const session = new Session(players, sit);
+const extras = new Extras(players, { slug: 'sky-bridge', kind: 'time', helper: BIRD, boardAt: [57, 58] });
 const present = () => session.present as Present;
 
 function startGame(at?: Moment): void {
   const seed = options.seed ?? Math.floor(Math.random() * 2 ** 31);
-  sim = at ? startAt(seed, present(), at) : createSim(seed, present());
+  sim = at ? startAt(seed, present(), at, extras.helper) : createSim(seed, present(), extras.helper);
+  if (!bot || options.demo) extras.begin(); // a bot in the real game (window.__game) leaves no result
 }
 
 function toJoin(): void {
   sim = null;
   bot = session.paused = false;
   lobby.reset();
+  extras.hide();
 }
 
 function updateJoin(dt: number): void {
@@ -44,6 +50,7 @@ function updateJoin(dt: number): void {
     joinDemo += dt;
     for (const s of SEATS) players.setScripted(`demo:${s}`, { any: joinDemo > 1 + s && joinDemo % 1.4 < 0.2 });
   }
+  if (extras.join(dt)) return lobby.reset();
   if (!lobby.update(dt)) return;
   session.begin();
   startGame();
@@ -51,6 +58,8 @@ function updateJoin(dt: number): void {
 
 function updateGame(state: Sim['state'], dt: number): void {
   if (state.done) return bot ? startGame() : toJoin();
+  extras.show(state.clock);
+  if (state.phase === 'party') extras.end(state.clock, session.present);
   if (bot) return;
   // In the party Start means "again" and belongs to the sim.
   if (session.update(dt, state.phase !== 'party')) return toJoin();
@@ -87,7 +96,7 @@ run<GameEvent>({
     get state() { return sim?.state ?? null; },
     get paused() { return session.paused; },
     set paused(v: boolean) { session.paused = v; },
-    set bot(v: boolean) { bot = v; },
+    set bot(v: boolean) { bot = v; if (v && !options.demo) extras.hide(); },
   },
 });
 

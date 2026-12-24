@@ -189,6 +189,7 @@ export interface Room { cells: [CrownCell[], CrownCell[], CrownCell[]] } // by s
 export interface GameState {
   seed: number; time: number;
   present: Present;              // false = a helper plays it. main.ts sets it every frame
+  helper: boolean;               // may the mole come? (the switch on the join screen)
   phase: Phase; phaseTime: number;
   depth: number;                 // 0..DEPTHS - 1
   grid: Uint8Array;              // compare with your own copy to see what changed
@@ -248,7 +249,7 @@ export type GameEvent =
   | { type: 'pop'; seat: Seat };                                         // a press at the party: confetti
 
 // ---- what each part exports ------------------------------------------------
-/** sim/index.ts: createSim, startAt(seed, present, phase, depth). sim/bot.ts: botInput(state, seat). */
+/** sim/index.ts: createSim(seed, present, helper), startAt(seed, present, phase, depth, helper). sim/bot.ts: botInput(state, seat). */
 export interface Sim {
   readonly state: GameState;
   /** Advance exactly one TICK. Returns this tick's events (a fresh array). */

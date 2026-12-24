@@ -4,10 +4,12 @@
  * Demo screens: join, roll, roll2, roll3, arrive, decorate, party.
  */
 import { Players } from '@shared/input/players.ts';
+import { Extras } from '@shared/runtime/extras.ts';
 import { Lobby, Session } from '@shared/runtime/lobby.ts';
 import { setCast } from '@shared/runtime/picks.ts';
 import { run, urlOptions, type Press } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
+import { trackContest } from './contest.ts';
 import { KIDS, TICK, type GameEvent, type Inputs, type JoinSeat, type Phase, type Present, type Seat, type SeatInput, type Sim } from './contract.ts';
 import { botInputs } from './sim/bot.ts';
 import { createSim, startAt } from './sim/index.ts';
@@ -31,17 +33,21 @@ let joinDemo = -1;          // seconds into the scripted join screen, -1 = real 
 const sit = (seat: number) => audio.join(seat as Seat);
 const lobby = new Lobby(players, sit);
 const session = new Session(players, sit);
+// Both on the left: the middle belongs to the snowman.
+const extras = new Extras(players, { slug: 'giant-snowball', kind: 'points', hudAt: [30, 11], boardAt: [58, 57] });
 const present = () => session.present as Present;
 
 function startGame(at?: [Phase, number]): void {
   const seed = options.seed ?? Math.floor(Math.random() * 2 ** 31);
   sim = at ? startAt(seed, present(), at[0], at[1]) : createSim(seed, present());
+  if (!bot || options.demo) extras.begin(); // a bot started from the console leaves no result
 }
 
 function toJoin(): void {
   sim = null;
   bot = session.paused = false;
   lobby.reset();
+  extras.hide();
 }
 
 function updateJoin(dt: number): void {
@@ -49,12 +55,14 @@ function updateJoin(dt: number): void {
     joinDemo += dt;
     for (const s of SEATS) players.setScripted(`demo:${s}`, { any: joinDemo > 1 + s && joinDemo % 1.4 < 0.2 });
   }
+  if (extras.join(dt)) return lobby.reset();
   if (!lobby.update(dt)) return;
   session.begin();
   startGame();
 }
 
 function updateGame(state: Sim['state'], dt: number): void {
+  trackContest(extras, state, present());
   if (state.done) return bot ? startGame() : toJoin();
   if (bot) return;
   // While decorating, Start means "we are done" and belongs to the sim.
@@ -92,7 +100,7 @@ run<GameEvent>({
     get state() { return sim?.state ?? null; },
     get paused() { return session.paused; },
     set paused(v: boolean) { session.paused = v; },
-    set bot(v: boolean) { bot = v; },
+    set bot(v: boolean) { bot = v; if (v && !options.demo) extras.hide(); },
   },
 });
 

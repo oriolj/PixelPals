@@ -37,6 +37,8 @@ var _root: Node
 
 func _ready() -> void:
 	roster.assign(CHEFS)
+	# Clear of the join panels, the flips and most of the party guests.
+	Extras.setup({"kind": "points", "hint_at": Vector2(311, 9), "hud_at": Vector2(185, 10), "board_at": Vector2(54, 70)})
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--demo":
 			demo = true

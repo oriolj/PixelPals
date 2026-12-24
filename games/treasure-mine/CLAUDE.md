@@ -14,6 +14,7 @@ Every character, creature, texture and tune is our own design: the kit cast is a
 |---|---|
 | `src/sim/` | pure, seeded, 60 Hz. `tuning.ts` has every number; `mountain.ts` carves, `dig.ts` children + finds + animals + mole, `blast.ts` fizz barrels + soot + what the opening gate sweeps up, `cart.ts`, `ride.ts`, `room.ts` (crown and party), `bot.ts`, `index.ts` phases |
 | `src/view/` | everything Three.js, on the block kit; reads state and events, never writes them. `minerals.ts` nine shapes, `fossils.ts` bones and creatures, `blast.ts` explosions |
+| `src/score.ts` | the contest's points, counted from the sim's events; pure |
 | `src/audio.ts` | sounds for events, music per phase and look |
 | `src/main.ts` | puts it together; joining and pausing are in `@shared/runtime/lobby.ts`, the loop in `run.ts` |
 
@@ -23,6 +24,13 @@ Things to know:
 - Fairness is structural: a vein always gives one gem to each child, a missed ride gem is netted for its owner. Keep it so.
 - An empty seat gets the bot inside `step()`, so every crew plays the same game.
 - The mole starts digging out hidden finds after `T.mole.from` seconds: that bounds the length of a run.
+  With `state.helper` false (the mole switch, passed to `createSim`) it never comes, and a floor lasts until somebody finds everything.
+  Then holding A towards rock also stops the rolling cart (`cart.ts`): without it a lone grown-up could not reach a find beside the track.
+- The contest and the mole switch are the shared `Extras` ([extras.ts](../../shared/web/runtime/extras.ts)), hooked only in `main.ts`:
+  `join` before the lobby, `begin` in `startGame`, `keepScore` after every tick (`end` at the first tick of the party), `hide` in `toJoin`.
+- Points (`score.ts`): a find or a barrel is worth `worth(phaseTime)`, 10 falling to 1 when the mole would come; 2 per five rails on
+  the beat, per ride star, and per ride gem grabbed with no empty grab since the last one. Only strokes of seats that are `present`
+  count; a blast belongs to who lit it. Bot crew about 1150 to 1200, three mashers 550 to 770, an idle crew 20 to 35.
 - A new mineral needs: `MINERALS` and `VEINS` (contract), a shape and colour in `view/minerals.ts`, a reaction in `view/dig.ts`, a
   sound in `audio.ts`. A new bone: `FOSSILS`, `bone()` and `creature()` in `view/fossils.ts`, `BONE_UP` in `audio.ts`.
 - Each `FOSSILS[depth]` belongs to that floor's gate. Only veins and animals light lamps; bones never block the gate.

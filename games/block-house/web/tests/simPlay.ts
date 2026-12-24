@@ -32,8 +32,8 @@ export const onlyA: Player = (s, present) => {
 };
 
 export interface Run { sim: Sim; events: GameEvent[]; time: number; phases: { phase: Phase; round: number; seconds: number }[] }
-export function play(seed: number, player: Player, present: Present = ALL, check?: (s: GameState, e: GameEvent[]) => void): Run {
-  const sim = createSim(seed, present), s = sim.state;
+export function play(seed: number, player: Player, present: Present = ALL, check?: (s: GameState, e: GameEvent[]) => void, helper = true): Run {
+  const sim = createSim(seed, present, helper), s = sim.state;
   const run: Run = { sim, events: [], time: 0, phases: [{ phase: 'day', round: 0, seconds: 0 }] };
   for (let i = 0; i < (15 * 60) / TICK && !s.done; i++) {
     const events = sim.step(player(s, present));

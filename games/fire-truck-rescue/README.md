@@ -30,6 +30,15 @@ rises when parked by a cat).
 - In the pause (driver's Start / Esc), the driver's B (Q) goes back to joining.
 - Everything works on one keyboard; pads and keyboard can be mixed.
 
+## The contest (optional)
+
+Off by default. On the join screen the driver pushes up: a panel opens, A
+switches the contest on or off, down closes it. When it is on, a clock runs
+during the game and the party shows the crew's five best times on this PC. The
+clock stops when the truck is parked in the station; pauses do not count. A
+fire or a cat still left when the 6 minutes are over adds one minute each. A
+run left from the pause menu is not kept.
+
 ## Run it
 
 ```

@@ -195,9 +195,10 @@ function pressA(w: World, i: KidIndex, push: number): void {
 export function dropCarried(w: World, i: KidIndex): void {
   const k = w.s.kids[i];
   k.hint = null;
-  for (const block of k.carry.splice(0)) {
-    w.s.loose.push({ id: w.nextId++, block, kid: i, x: k.x, y: 1.5, z: k.z, vx: w.rng() * 2 - 1, vy: 3, vz: w.rng(), age: 0 });
-  }
+  for (const block of k.carry.splice(0)) putDown(w, i, block, k);
+}
+export function putDown(w: World, kid: KidIndex, block: Block, at: { x: number; z: number }): void {
+  w.s.loose.push({ id: w.nextId++, block, kid, x: at.x, y: 1.5, z: at.z, vx: w.rng() * 2 - 1, vy: 3, vz: w.rng(), age: 0 });
 }
 
 /** Clears the yard once the day's building stands. */

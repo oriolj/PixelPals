@@ -66,6 +66,8 @@ var scheduler := Scheduler.new()
 
 var stars := 0
 var meals := 0
+## The optional contest's score: the whole crew's, from meals only.
+var points := 0
 var throws := 0
 var bounced_back := 0
 var hungry_ids: Array[String] = []
@@ -110,6 +112,7 @@ func _ready() -> void:
 	run_len = Rules.run_length(Game.run_seconds)
 	scheduler.build(rng, Game.first_hungry)
 	_build()
+	Extras.run_begin()
 	Sfx.music("music_zoo")
 
 
@@ -566,6 +569,7 @@ func _finish() -> void:
 	_set_phase(Phase.DONE)
 	Game.stars = stars
 	Game.meals = meals
+	Extras.run_end(points)
 	next_screen = "party"
 	if auto_goto:
 		Game.goto.call_deferred("party")
@@ -650,6 +654,8 @@ func _meal(a: Animal) -> void:
 	a.eat()
 	meals += 1
 	stars += 1
+	points += Rules.meal_points(a.waited)
+	Extras.run_show(points)
 	hungry_ids.erase(a.kind)
 	throw_lock = false
 	gap_t = Rules.HUNGER_GAP
@@ -826,6 +832,7 @@ func _set_paused(on: bool) -> void:
 
 func _back_to_join() -> void:
 	_set_phase(Phase.DONE)
+	Extras.run_hide()
 	Players.reset()
 	next_screen = "join"
 	if auto_goto:

@@ -94,6 +94,9 @@ var invuln := 0.0
 var wobble_t := 0.0
 var tank := 1.0
 var fuel_count := 0
+## For the contest only: balloons and planets brought in (repeats count).
+var balloon_count := 0
+var planet_count := 0
 var boost_t := 0.0
 var boost_cd := 0.0
 var scroll := 0.0                # accumulated world scroll, px
@@ -154,6 +157,7 @@ func _ready() -> void:
 	_build()
 	_load_stage("sky")
 	Sfx.music("music_space")
+	Extras.run_begin()
 
 
 func _process(delta: float) -> void:
@@ -278,6 +282,16 @@ func step(dt: float) -> void:
 	_update_decor(dt)
 	_update_fx(dt)
 	_place_nodes(dt)
+	Extras.run_show(score())
+
+
+## The crew's points so far. The cans are what is on board, so a bump costs two
+## until they are grabbed back. The booster and its stars earn nothing.
+func score() -> int:
+	var points := fuel_count + balloon_count + planet_count * Rules.PLANET_POINTS
+	if stage == Stage.LANDED or stage == Stage.DONE:
+		points += Rules.landing_points(tries)
+	return points
 
 
 func flying() -> bool:
@@ -437,6 +451,7 @@ func _go_landing() -> void:
 func _finish() -> void:
 	stage = Stage.DONE
 	Game.fuel = fuel_count
+	Extras.run_end(score())
 	Game.goto("party")
 
 
@@ -453,6 +468,7 @@ func _pause_input() -> bool:
 			pause_overlay.visible = false
 		elif Players.just_pressed(PILOT, "b"):
 			stage = Stage.DONE
+			Extras.run_hide()
 			Players.reset()
 			Game.goto("join")
 	return paused
@@ -604,10 +620,12 @@ func collect(p: Dictionary) -> void:
 			hud.bump = 0.15
 			Sfx.play("fuel", 1.0 + 0.04 * (fuel_count % 8))
 		"planet":
+			planet_count += 1
 			var fresh := Game.found_planet(p.planet)
 			Sfx.play("planet_%d" % p.planet)
 			_sparkles(p.pos, 10 if fresh else 5)
 		"balloon":
+			balloon_count += 1
 			tank = minf(1.0, tank + Rules.BALLOON_REFILL)
 			Sfx.play("pop")
 			_confetti(p.pos, 12)

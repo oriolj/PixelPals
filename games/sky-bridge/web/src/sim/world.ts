@@ -16,7 +16,7 @@ export interface Flying {
 export interface Arc { from: Vec; to: Vec; seconds: number; height: number; wait: number }
 export interface KidMemory { edge: number; auto: number; sinceA: number; hold: number; arc: Arc | null; safe: Vec; mined: number; placedAt: number }
 export interface World {
-  state: GameState; present: Present; rng: Rng; events: GameEvent[];
+  state: GameState; present: Present; helper: boolean; rng: Rng; events: GameEvent[];
   ground: Map<number, Ground>;
   flying: Flying[]; ids: number;
   kids: [KidMemory, KidMemory];

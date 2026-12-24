@@ -76,6 +76,10 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):
+		hold = 0.0
+		_hold_armed = false
+		return
 	var joined_now: Array[String] = []
 	# Leave first, so a seat freed this frame can be taken next frame.
 	for s in Players.SEAT_COUNT:

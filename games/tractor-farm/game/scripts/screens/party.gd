@@ -115,6 +115,7 @@ func step(dt: float) -> void:
 	_view.queue_redraw()
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(Players.Seat.DRIVER, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 

@@ -1,5 +1,5 @@
 import { STACK_MAX, type Block, type Cell, type KidIndex, type Route, type Vec } from '../contract.ts';
-import { COMBO, FLIGHT, HELP_BY_KIDS } from './tuning.ts';
+import { COMBO, FLIGHT, HELP_BY_KIDS, HELPER_COSTS } from './tuning.ts';
 import { bridgeNow, homeIsland, middle, openRow, putGround, type Flying, type World } from './world.ts';
 import { clamp } from './util.ts';
 
@@ -95,17 +95,23 @@ function snap(w: World, f: Flying, cell: Cell, route: Route): void {
   const own = cells.filter((c) => c.at !== 0).length, left = cells.filter((c) => c.at < 0).length;
   events.push({ type: 'snap', by: f.by, block: f.block, gold: f.gold, progress: 1 - left / own, x: cell.x + 0.5, y: cell.top, z: cell.z + 0.5 });
   if (row.dragon) s.dragon.tickle = 1;
+  if (f.by === 'helper' && s.phase === 'travel') s.clock += HELPER_COSTS;
   if (left === 0 && !route.done) {
     route.done = bridge.done = true;
     events.push({ type: 'bridge', leg: bridge.leg, route: bridge.routes.indexOf(route) });
   }
 }
 
-/** The little bird: it fills in when a bridge falls behind its schedule, and otherwise flies along. */
+/** The little bird: it fills in when a bridge falls behind its schedule, and otherwise flies along.
+ *  Switched off it stays away, but with no child here nobody else can build: then it comes all the same. */
 export function stepHelper(w: World, dt: number): void {
   const { state: s } = w, h = s.helper, bridge = bridgeNow(s);
   const kids = s.kids.filter((k) => k.present).length, plan = HELP_BY_KIDS[kids];
   w.helperWait -= dt;
+  const wanted = w.helper || kids === 0;
+  if (wanted && !h.here) Object.assign(h, { here: true, x: s.cart.x - 6, y: s.cart.y + 14, z: s.cart.z - 6 }); // flies in from above
+  h.here = wanted;
+  if (!wanted) { h.active = false; h.block = null; return; }
   const share = Math.max(...bridge.routes.map((r) => {
     const cells = r.rows.flatMap((x) => x.cells).filter((c) => c.at !== 0);
     return cells.filter((c) => c.at > 0 || c.coming).length / cells.length;

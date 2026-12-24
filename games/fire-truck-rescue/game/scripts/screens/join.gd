@@ -78,6 +78,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):  # the driver's UP: the contest switch
+		hold = 0.0
+		return
 	var joined_now: Array[String] = []
 	for s in Players.SEAT_COUNT:
 		if Players.is_seated(s) and Players.just_pressed(s, "b"):

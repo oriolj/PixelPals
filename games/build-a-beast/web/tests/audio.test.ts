@@ -119,7 +119,7 @@ describe('build a beast', () => {
     const things = (kid: 0 | 1): GameEvent[] => [
       { type: 'click', kid, note: 3, last: true, ...at, block: 0 as never, finish: 'repaint' },
       { type: 'target', kid, s: 0, x: 0, h: 0, look: 1 },
-      { type: 'burst', kid, ...at, block: 0 as never, count: 5, front: true, own: true },
+      { type: 'burst', kid, ...at, block: 0 as never, count: 5, front: true, own: true, bonus: false },
     ];
     expect(heard(things(0), 30)).toEqual(heard(things(1), 30));
   });

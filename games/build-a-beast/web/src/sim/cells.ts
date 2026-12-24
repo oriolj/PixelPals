@@ -33,7 +33,7 @@ export function burst(w: World, kid: KidIndex, cube: { block: Block; count: numb
     for (let i = 0; i < cube.count; i++) {
       state.flights.push({ id: w.nextId++, kid, block: cube.block, voxel: -1, ...from, delay: i * FLIGHT.gap, progress: 0, arc: FLIGHT.arc + 2, finish: 'sparkle', note: i });
     }
-    events.push({ type: 'burst', kid, x: cube.x, y: from.fromY, z: cube.z, block: cube.block, count: cube.count, front: true, own });
+    events.push({ type: 'burst', kid, x: cube.x, y: from.fromY, z: cube.z, block: cube.block, count: cube.count, front: true, own, bonus: true });
     return;
   }
   const pool = emptyCells(w);
@@ -64,7 +64,7 @@ export function burst(w: World, kid: KidIndex, cube: { block: Block; count: numb
     });
   });
   if (front && own) state.stars++;
-  events.push({ type: 'burst', kid, x: cube.x, y: from.fromY, z: cube.z, block: cube.block, count: picked.length, front, own });
+  events.push({ type: 'burst', kid, x: cube.x, y: from.fromY, z: cube.z, block: cube.block, count: picked.length, front, own, bonus: false });
 }
 
 export function updateFlights(w: World, dt: number): void {

@@ -133,7 +133,8 @@ export interface Crane {
   tolerance: number;   // a drop with |sway| <= tolerance fits. Grows with every miss
   misses: number;
 }
-export interface Wolf { x: number; y: number; z: number; facing: number; speed: number; carry: Block | null; carryKid: KidIndex; happy: number } // happy 0..1 decays
+export interface Wolf { x: number; y: number; z: number; facing: number; speed: number; carry: Block | null; carryKid: KidIndex; happy: number; // happy 0..1 decays
+  here: boolean } // in the game at all: always, or with the helper switched off only while a child is missing
 export interface Sheep { id: number; x: number; y: number; z: number; facing: number; speed: number; bounce: number }
 
 export type VisitorMode =
@@ -179,6 +180,7 @@ export interface Smash {
 export interface GameState {
   seed: number;
   time: number;
+  work: number;           // seconds of building and smashing so far, for the contest. Nights, cheering and choosing are no race
   phase: Phase;
   phaseTime: number;
   round: number;          // 0..2
@@ -244,7 +246,8 @@ export type GameEvent =
 // ---- what each part exports ---------------------------------------------------
 /** sim/index.ts */
 export interface Sim { readonly state: GameState; step(inputs: Inputs): GameEvent[] }
-export type CreateSim = (seed: number, present: Present) => Sim;
+/** `helper` false: the wolf stays away while both children play. */
+export type CreateSim = (seed: number, present: Present, helper?: boolean) => Sim;
 /** sim/bot.ts: plays any seat reasonably, for demos, captures and tests. */
 export type BotInputs = (state: GameState, present: Present) => Inputs;
 

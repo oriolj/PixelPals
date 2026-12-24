@@ -18,13 +18,13 @@ const newKid = (k: 0 | 1): Kid => ({
   onGround: true, swimming: false, balloon: 0, swing: 0, whack: 0, carried: 0, tumble: 0, soot: 0,
 });
 
-export const createSim = (seed: number, present: Present): Sim => startAt(seed, present, 'dig', 0);
+export const createSim = (seed: number, present: Present, helper = true): Sim => startAt(seed, present, 'dig', 0, helper);
 
 /** Begin in the middle, as if everything before had been played: for demos and captures. */
-export function startAt(seed: number, present: Present, phase: Phase, depth: number): Sim {
+export function startAt(seed: number, present: Present, phase: Phase, depth: number, helper = true): Sim {
   const { grid, caves, finds, barrels } = createMountain(seed);
   const s: GameState = {
-    seed, time: 0, present: [...present] as Present, phase, phaseTime: 0, depth,
+    seed, time: 0, present: [...present] as Present, helper, phase, phaseTime: 0, depth,
     grid, damage: new Uint8Array(grid.length), rails: new Uint8Array(grid.length), caves, finds, barrels, gems: [], animals: createAnimals(finds),
     bones: Array.from({ length: DEPTHS }, () => Array<boolean>(PIECES).fill(false)), slow: 0, between: 0, kids: [newKid(0), newKid(1)],
     cart: { x: ENTRY.cart + 0.5, y: 1, dir: { x: 0, y: 0 }, facing: 1, speed: 0, combo: 0, work: 0, wheel: 0, tumble: 0, soot: 0 },

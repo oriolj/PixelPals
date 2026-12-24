@@ -348,6 +348,7 @@ const closest = (s: GameState, finds: readonly Find[]): Find => {
 export function stepMole(s: GameState, m: DigMemory, emit: Emit): void {
   const M = T.mole, mole = s.mole;
   m.sinceFind += TICK; m.sinceWork += TICK; m.sinceMole += TICK;
+  if (!s.helper) return; // switched off: the clocks still run, the sparkle needs them
   if (mole.active) {
     mole.t += TICK;
     if (m.moleTarget && mole.t > M.dig) {

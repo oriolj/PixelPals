@@ -72,6 +72,11 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):  # the grown-up is in the panel of extras
+		hold = 0.0
+		_hold_armed = false
+		_refresh_devices()
+		return
 	var joined_now: Array[String] = []
 	# Leave first, so a seat freed this frame can be taken next frame.
 	for s in Players.SEAT_COUNT:

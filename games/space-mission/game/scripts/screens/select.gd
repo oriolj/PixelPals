@@ -233,6 +233,7 @@ func _advance() -> void:
 	Sfx.play("select")
 	Game.start_stage = start_stage
 	Game.new_mission()
+	Game.begin_contest()
 	next_screen = Game.start_screen()
 	set_process(false)
 	if auto_goto:

@@ -175,12 +175,12 @@ export type GameEvent =
   | { type: 'grab'; kid: KidIndex }
   | { type: 'call'; kid: KidIndex; id: number }                       // A far away: the cube hops towards the child
   | { type: 'hop'; kid: KidIndex }                                    // A with nothing to do: a happy hop
-  | { type: 'burst'; kid: KidIndex; x: number; y: number; z: number; block: Block; count: number; front: boolean; own: boolean } // cube opens; front = the empty side faced the child; own = the child did it (not an impatient cube)
+  | { type: 'burst'; kid: KidIndex; x: number; y: number; z: number; block: Block; count: number; front: boolean; own: boolean; bonus: boolean } // cube opens; front = the empty side faced the child; own = the child did it (not an impatient cube); bonus = only sparkles
   | { type: 'click'; kid: KidIndex; note: number; last: boolean; x: number; y: number; z: number; block: Block; finish: Flight['finish'] }
   | { type: 'craneBring'; part: number }
   | { type: 'craneDrop' }
   | { type: 'craneBounce' }                                           // missed: boing, back up
-  | { type: 'craneLand'; perfect: boolean; x: number; y: number; z: number }
+  | { type: 'craneLand'; perfect: boolean; own: boolean; x: number; y: number; z: number } // own = the grown-up turned the table and dropped it, without help
   | { type: 'horn' }                                                  // grown-up's A with an empty hook
   | { type: 'complete'; index: number }
   | { type: 'deco'; seat: Seat; kind: DecoKind; x: number; y: number; z: number; block: Block }

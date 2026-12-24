@@ -19,6 +19,18 @@ fuel cans and planets on the way. A couch co-op game for a grown-up and two smal
 - The planets you find stay in the album (the party screen) from one trip to the next.
 - Seats fill in the order devices press a button; pads and keyboard can be mixed.
 
+## The contest (optional, off by default)
+
+On the join screen the grown-up pushes **up** and presses A on the trophy (down or B closes the
+panel). Each trip then counts points for the whole crew, shown under the fuel gauge, and the party
+shows the five best trips on this machine:
+
+- a fuel can or a balloon: 1; a planet: 3, also one that is already in the album;
+- a bump costs the two cans that float out, until they are grabbed back;
+- landing on the pad: 5 at the first try, 3 at the second, 1 at the third, 0 once the pad slides under.
+
+The booster earns nothing. A trip left from the pause is not kept.
+
 ## Run it
 
 ```

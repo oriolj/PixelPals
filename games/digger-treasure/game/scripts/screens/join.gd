@@ -76,6 +76,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):
+		hold = 0.0
+		return
 	var joined_now: Array[String] = []
 	# Leave first, so a seat freed this frame can be taken next frame.
 	for s in Players.SEAT_COUNT:
@@ -139,6 +142,7 @@ func _continue() -> void:
 	Sfx.play("select")
 	next_screen = "select"
 	set_process(false)
+	Extras.run_hide()  # the hint belongs to this screen
 	if auto_goto:
 		Game.goto.call_deferred("select")
 

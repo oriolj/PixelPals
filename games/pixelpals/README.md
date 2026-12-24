@@ -17,6 +17,22 @@ space bar).
 - Driver's Start (Esc on the keyboard) pauses.
 - In the pause, the driver's B (Q on the keyboard) goes back to joining.
 
+## The contest (off by default)
+
+On the join screen the driver pushes up (W): a panel opens. A (Shift) switches
+the contest on or off, and down or B closes it. With it on, a counter runs at the bottom
+of the screen and the party shows the five best runs on this machine. The
+result is the whole crew's:
+
+- Each balloon or cloud shot down in a row is worth more: 1, 2, 3, 4, then 5
+  each. A missed shot takes one step off, and a bump or a target that gets
+  away starts it again. So aiming beats holding the button.
+- A big star is 10.
+- Alone, the turret aims by itself, so its shots are worth 1 each, and only
+  while the driver steers.
+
+It is not the number of stars on the party screen, which works as always.
+
 ## Run it
 
 ```

@@ -46,6 +46,17 @@ which is kept between sessions.
   seat's up/down picks the foal's coat: bay, chestnut, palomino, grey, black,
   pinto, and appaloosa for the foal. Once the Rider is ready, their
   left/right picks where the day starts: the stable, the trail or the show.
+- **Extras (join screen):** the Rider pushes UP to open a small panel of
+  pictures; left/right chooses, A switches, down closes it.
+  - The **cup** (off at first) turns on the contest: one score for the whole
+    crew, on screen during the day, and a top five at the party. Points come
+    from scrubbed patches and picked hooves, apples, flowers, lucky
+    horseshoes (5), clean jumps (worth more at a trot, most at a canter), and
+    at the show the clean jumps and the cones that match the flag. Whatever
+    the game does by itself is worth nothing. Only a whole day counts: one
+    that starts at the trail or the show has no score.
+  - The **cat** (on at first) is the stable cat. Switched off, it never comes;
+    the help for a seat that is idle or empty stays.
 - The rosette wall is saved in `user://rosette_wall.json`. The demo and the
   tests use their own files and never touch it.
 

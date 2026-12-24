@@ -21,6 +21,9 @@ func before_each() -> void:
 func after_each() -> void:
 	Players.reset()
 	Players.clear_scripted()
+	Extras.run_hide()
+	Extras.open = false
+	Extras.contest = false
 
 
 func _step(states := {}) -> void:
@@ -117,9 +120,30 @@ func test_builder_down_moves_the_dropper_pad_to_the_toppler_seat() -> void:
 	_step({"demo:a": {}})
 	assert_eq(Players.seat_of("demo:b"), Players.Seat.HONKER, "dad + toddler on two pads")
 	assert_false(Players.is_seated(Players.Seat.GUNNER))
-	_step({"demo:a": {"move": Vector2.UP}})
+	_step({"demo:a": {"move": Vector2.DOWN}})
 	_step({"demo:a": {}})
 	assert_eq(Players.seat_of("demo:b"), Players.Seat.GUNNER, "and back")
+
+
+func test_builder_up_opens_the_contest_panel_and_moves_nobody() -> void:
+	_press("demo:a")
+	_press("demo:b")
+	_step({"demo:a": {"move": Vector2.DOWN}})
+	_step({"demo:a": {}})
+	_step({"demo:a": {"move": Vector2.UP}})
+	_step({"demo:a": {}})
+	assert_true(Extras.open)
+	assert_eq(Players.seat_of("demo:b"), Players.Seat.HONKER, "up only opens the panel")
+	_press("demo:a")
+	assert_true(Extras.contest, "A switches it on")
+	assert_eq(screen.next_screen, "", "and does not continue")
+	_step({"demo:a": {"move": Vector2.DOWN}})
+	_step()
+	_step({"demo:a": {}})
+	assert_false(Extras.open)
+	assert_eq(Players.seat_of("demo:b"), Players.Seat.HONKER, "the push that closes the panel moves nobody")
+	_step({"demo:a": {"move": Vector2.DOWN}})
+	assert_eq(Players.seat_of("demo:b"), Players.Seat.GUNNER, "the next one does")
 
 
 func test_space_bar_toddler_is_never_moved_up() -> void:

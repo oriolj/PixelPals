@@ -68,6 +68,7 @@ func step(dt: float) -> void:
 	queue_redraw()
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto("select")
 
 

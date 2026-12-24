@@ -107,3 +107,17 @@ func test_the_joining_hold_does_not_count() -> void:
 	for i in 45:
 		_step()
 	assert_eq(screen.next_screen, "", "must release after joining")
+
+
+func test_the_extras_panel_takes_the_input_while_open() -> void:
+	_press("demo:a")
+	_step()
+	_step({"demo:a": {"move": Vector2.UP}})
+	assert_true(Extras.open)
+	_step({"demo:a": {}})
+	_press("demo:a", "start")
+	assert_false(Extras.open)
+	assert_eq(screen.next_screen, "", "the start that closes the panel does not continue")
+	_step()
+	_press("demo:a", "start")
+	assert_eq(screen.next_screen, "select")

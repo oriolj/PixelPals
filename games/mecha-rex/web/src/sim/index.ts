@@ -27,7 +27,7 @@ export function createSim(seed: number, present: Present, setting: Setting): Sim
     bodies: [], debris: createDebris(T.debrisMax), rubble: createRubble(T.rubbleMax),
     mecha: { x: START.x, z: START.z, heading: Math.PI, face: Math.PI + 0.6, speed: 0, walk: 0, stomp: 0, swipe: 0, charge: 0, tail: new Float32Array(TAIL_NODES * 2) },
     weapons: [weapon(START.x - 10), weapon(START.x + 10)], missiles: [],
-    destroyed: 0, stars: 0, slow: 0,
+    destroyed: 0, stars: 0, clearedAt: null, earned: 0, slow: 0,
     rocket: null, wheel: null, flood: null, geyser: null, show: null, fuse: null, blackout: null,
   };
   const physics = new Physics(state, info, rng);
@@ -35,7 +35,7 @@ export function createSim(seed: number, present: Present, setting: Setting): Sim
   const specials = createSpecials(state, physics, rng);
   state.mecha.face = state.mecha.heading + lean(state.mecha.heading);
   moveTail(state.mecha, 1, true);
-  let tick = 0, chargeWait = 0, partyWait = 0, laserOn = false;
+  let tick = 0, counted = 0, chargeWait = 0, partyWait = 0, laserOn = false;
 
   /** The child's cursor snaps to the nearest thing still standing. */
   function snap(w: Weapon): void {
@@ -280,7 +280,12 @@ export function createSim(seed: number, present: Present, setting: Setting): Sim
       physics.step(TICK);
       const share = state.destroyed / state.total;
       while (state.stars < STARS.length && share >= STARS[state.stars]) events().push({ type: 'star', n: ++state.stars });
-      if (state.phase === 'play' && (state.time >= RUN_SECONDS || (state.time >= T.runMin && share >= T.early))) {
+      if (state.phase === 'play' && state.clearedAt === null) {
+        if (state.present[0] && inputs[0]) state.earned += state.destroyed - counted;
+        counted = state.destroyed;
+        if (share >= T.early) state.clearedAt = state.time;
+      }
+      if (state.phase === 'play' && (state.time >= RUN_SECONDS || (state.time >= T.runMin && state.clearedAt !== null))) {
         state.phase = 'party';
         state.missiles.length = 0;
         for (const w of state.weapons) w.beam = w.mega = w.power = 0;

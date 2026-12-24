@@ -84,6 +84,9 @@ func _ready() -> void:
 			Sfx.muted = true
 	load_data()
 	install_real_voices()
+	# The contest: search time of the whole day. The HUD sits between the mini
+	# view and the laser badge, the top five left of the party's cats.
+	Extras.setup({"kind": "time", "hud_at": Vector2(228, 10), "board_at": Vector2(58, 57)})
 	var saved := Save.load_json(SAVE_PATH, SAVE_VERSION, {"days_played": 0})
 	days_played = int(saved.get("days_played", 0))
 	if quit_after > 0.0:

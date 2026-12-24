@@ -64,6 +64,8 @@ var field := FieldRules.new()
 var state := State.RUN
 var paused := false
 var t := 0.0
+## Seconds to fill the barn (at most the time limit): the contest's value.
+var run_time := 0.0
 
 # Tractor chain (ground points, screen space).
 var tractor_pos := Vector2(300, FIELD_POS.y + 32)
@@ -164,6 +166,9 @@ func _ready() -> void:
 	if Game.level_preset == "finale":
 		Game.level_preset = ""
 		_preset_finale()
+		Extras.run_hide()  # nothing was farmed: no contest
+	else:
+		Extras.run_begin()
 	Sfx.music("music_farm")
 
 
@@ -397,7 +402,12 @@ func step(dt: float) -> void:
 	_sound_frame.clear()
 	match state:
 		State.RUN:
+			# The clock stops with the last tip, not when its crops have landed.
+			var racing := not field.run_over()
 			field.tick(dt)
+			if racing:
+				run_time = minf(field.elapsed, field.end_seconds)
+				Extras.run_show(run_time)
 			_drive(dt, Players.move(DRIVER))
 			_seeds(dt)
 			_driver_buttons(dt)
@@ -770,6 +780,7 @@ func _finish() -> void:
 	Game.barn = field.barn.duplicate()
 	Game.giant_crop = giant_crop
 	Game.run_seconds = field.elapsed
+	Extras.run_end(run_time)
 	Sfx.play("ready")
 	Game.goto.call_deferred("party")
 
@@ -1231,6 +1242,7 @@ func _set_paused(on: bool) -> void:
 
 func _back_to_join() -> void:
 	state = State.DONE
+	Extras.run_hide()
 	Players.reset()
 	Game.goto("join")
 

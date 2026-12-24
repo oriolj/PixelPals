@@ -62,7 +62,7 @@ for one seat completes itself after 5 s. Personal (oriolj) scope.
 
 ## Architecture: the contracts
 
-Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
+Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` and `extras.gd` are
 **symlinks into `../../shared/godot/autoload/`** (shared by every game: edit them in `shared/`, then run `make test` at the root).
 `game_state.gd` is this game's:
 
@@ -85,6 +85,24 @@ Autoloads (`game/autoload/`): `players.gd`, `art.gd` and `sfx.gd` are
   A `--demo=stable` run plays the whole day: stable -> trail -> show ->
   party -> select.
 
+- The extras (shared `Extras`: the contest and the helper switch), set up in
+  `game_state.gd` with `kind: "points"`:
+  - `Game.score(n)` adds to `Game.day.points`; the values are `Game.POINTS`
+    and `Game.JUMP_POINTS` (a clean trail jump: walk 1, trot 3, canter 6,
+    because a slow ride makes the foal's apples easier to reach). Called from
+    `stable.gd` (patch, hoof), `trail.gd` (jump, apple, flower, lucky) and
+    `show.gd` (clean jumps, matching cones), only for what a seat pressed:
+    never for the idle assists, the self-steering foal, the cat, carrots or
+    neighs.
+  - `select.gd` begins the run, only when the day starts at the stable: a
+    shorter day has no score and no top five. `party.gd` ends it.
+    `Game.goto` hides it on the way to `join` or `select`.
+  - `Extras.helper` off = `groom.cat_comes = false`. Without the cat nothing
+    ends the stable while a seat keeps pressing without progress; the 5 s
+    idle assists still finish it.
+  - `make demo` with `--contest` / `--no-helper` after `--` shows them, in
+    memory only. `Extras` never touches the rosette wall.
+
 Logic (`game/scripts/logic/`, node-free, unit tested):
 
 | file | what |
@@ -105,7 +123,7 @@ the Rider-only pause (`scripts/view/pause.gd`). Views: `tex.gd` (frames,
 Tests (`game/tests/`, GUT): `logic/` (grooming, ride, course: every
 rule the plan names), `stages/` (the cat at 90 s, the toddler never hurting,
 the 1- and 2-seat fall-backs, the pause, the stage select, the show and the
-party end to end), `menus/` (join, select, demo driver), `test_players`.
+party end to end, the extras), `menus/` (join, select, demo driver), `test_players`.
 `tests/helpers.gd` drives a screen frame by frame with scripted seats.
 
 ### Art (the contract between `tools/` and the game)

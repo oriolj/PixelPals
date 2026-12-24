@@ -16,6 +16,11 @@ Mine blocks on floating islands, build the bridge, and push the treasure across 
 - **Nothing in reach?** Pressing A walks towards the next job, so Space alone is enough to play.
 - **Falling** is fun: a cloud brings you back.
 - **Start** pauses (grown-up only); B in the pause goes back to the join screen. In the party Start plays again.
+- **Clock and top five** (off by default): on the join screen the grown-up pushes up, chooses with left/right, switches
+  with A and closes with down. The clock runs until the treasure reaches the castle and stands still in a pause; every
+  block the little bird lays adds a second. The party shows the five best times, for the whole crew.
+- **The little bird** that helps to build has its switch in the same place. Off, the children build everything
+  themselves, however long it takes. With no child playing it comes all the same, or there would be no bridge.
 - **Leave**: hold Back/Select + Start for 1.5 s, or Ctrl+Q.
 
 `make start` plays, `make dev` is the live development server, `make help` lists the rest.

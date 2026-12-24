@@ -270,6 +270,8 @@ func _advance() -> void:
 	Game.foal_coat = Game.FOAL_COATS[foal_coat]
 	Game.start_stage = start_stage
 	Game.new_day()
+	if start_stage == 0:
+		Extras.run_begin()  # only a whole day is a contest: a shorter one is just played
 	next_screen = Game.start_screen()
 	set_process(false)
 	if auto_goto:

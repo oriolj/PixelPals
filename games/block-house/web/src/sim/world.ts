@@ -13,6 +13,8 @@ export interface World {
   nextId: number;
   /** Seats somebody holds this tick. The wolf works for the children who are missing. */
   held: [boolean, boolean, boolean];
+  /** The wolf may help the children who are here. */
+  helper: boolean;
   /** Cells of today per part, in building order. */
   todo: Record<Part, number[]>;
   kids: [KidMemory, KidMemory];

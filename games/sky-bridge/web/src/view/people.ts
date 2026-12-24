@@ -173,7 +173,7 @@ function cloud(p: Paint, x: number, y: number, z: number, w: number, t: number, 
 /** Our helper: a round plum-coloured bird with a leaf tuft and a tool belt. */
 function bird(s: GameState, blocks: BlockSwarm, p: Paint, time: number): void {
   const h = s.helper;
-  if (s.phase === 'slide' || s.phase === 'party') return;
+  if (!h.here || s.phase === 'slide' || s.phase === 'party') return;
   const flap = Math.sin(time * (h.active ? 26 : 15)), bob = Math.sin(time * 3) * 0.08;
   p.at(frame(m, h.x, h.y + bob, h.z, mix(h.face, 0, 0.45), 0.12, 0, 1.15));
   p.ball.add('#8d5bd6', 0, 0, 0, 0.95, 0.9, 0.95, 0, 0, 0, 0.12);

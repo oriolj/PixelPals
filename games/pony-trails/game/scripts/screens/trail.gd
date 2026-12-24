@@ -184,6 +184,7 @@ func _mare_event(e: String) -> void:
 		"jump":
 			Sfx.play("jump_hup")
 			Game.day.clean_jumps = int(Game.day.clean_jumps) + 1
+			Game.score(Game.JUMP_POINTS[mare.gait()])
 		"land":
 			Sfx.play("land_thud")
 			for k in 3:
@@ -208,14 +209,22 @@ func _foal_seat(dt: float) -> void:
 			Sfx.play("whoosh", 1.8, -12.0)
 	if hop_pressed and foal.hop():
 		Sfx.play("jump_hup", 1.5, -8.0)
-	if not seated or foal_idle >= IDLE_ASSIST:
+	if foal_helped():
 		var before := foal.hopping()
 		foal.auto_steer(course.items)
 		if foal.hopping() and not before:
 			Sfx.play("jump_hup", 1.5, -10.0)
 
 
+## The foal steers itself: nobody in its seat, or nobody touching it.
+func foal_helped() -> bool:
+	return Game.foal_auto() or foal_idle >= IDLE_ASSIST
+
+
 func _grabbed(it: Dictionary) -> void:
+	var what := "lucky" if it.kind == "lucky_horseshoe" else "apple" if it.kind == "apple" else "flower"
+	if not foal_helped():
+		Game.score(Game.POINTS[what])
 	var p := Vector2(float(it.x) - cam_x, FoalTether.LANE_Y[int(it.lane)] - 10.0)
 	sparks.append({"pos": p, "t": 0.0, "kind": "sparkle"})
 	events_log.append("grab:" + str(it.kind))

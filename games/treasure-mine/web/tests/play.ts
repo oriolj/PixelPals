@@ -24,8 +24,8 @@ export function masher(seed: number): Player {
 }
 
 export interface Run { sim: Sim; events: GameEvent[]; time: number; phases: string[] }
-export function play(seed: number, player: Player, present: Present = ALL, check?: (s: GameState, e: GameEvent[]) => void): Run {
-  const sim = createSim(seed, present), s = sim.state;
+export function play(seed: number, player: Player, present: Present = ALL, check?: (s: GameState, e: GameEvent[]) => void, helper = true): Run {
+  const sim = createSim(seed, present, helper), s = sim.state;
   const events: GameEvent[] = [], phases: string[] = [];
   let last = '', since = 0;
   for (let i = 0; i < (13 * 60) / TICK && !s.done; i++) {

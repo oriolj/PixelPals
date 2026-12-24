@@ -37,7 +37,8 @@ Personal (oriolj) scope. Greyssie and Kira are real cats; see "Privacy".
 - **The night is warm, never dark**: amber CanvasModulate (luminance >= 0.75,
   `test_night_is_warm_not_dark`), lamps on with glow pools, a plum (not navy)
   sky.
-- **No text, no game over, no timer on screen.** At 60 s a hidden cat's tail
+- **No text, no game over, no timer on screen** (the clock of the optional
+  contest, off by default, is the only exception: see "The contest"). At 60 s a hidden cat's tail
   pokes out further; at 90 s it walks out to the walker and meows.
 - **The toddler seat can never hurt the run**: it only makes sounds, bubbles
   and tail twitches (`test_toddler_input_never_hurts`); only the walker pauses.
@@ -104,7 +105,7 @@ locally to derive palettes and markings, then left there.
 
 ## Architecture: the contracts
 
-Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd` are symlinks
+Autoloads (`game/autoload/`): `players.gd`, `art.gd`, `sfx.gd`, `extras.gd` are symlinks
 into `../../shared/godot/autoload/` (shared by every game: edit them in `shared/`, then run `make test` at the root). `game_state.gd` (`Game`):
 - `Game.goto("join"|"select"|"house"|"party")`; flow join → select → house →
   party → select.
@@ -132,6 +133,21 @@ Game code (`game/scripts/`):
 | `screens/join.gd`, `select.gd`, `party.gd` | menus (copied from Pillow Fort and adapted) and the dinner → cuddle → bedtime party with the photo strip |
 | `hat.gd` | the kids' seat hats |
 | `demo_driver.gd` | scripted seats and the autopilot (follow the meow, open spots, laser the peeking cat, carry both to the bowls) |
+
+### The contest
+
+The shared `Extras` autoload (`shared/godot/autoload/extras.gd`: its header is
+the contract), kind `time`, less is better, OFF by default. No helper switch:
+the cats are the goal, not helpers.
+- Value: `search_t` in `screens/house.gd`, the seconds spent in `State.SEARCH`
+  added up over the day's four rounds. The intro, the dinner and pauses do not
+  count. Waiting for the 90 s walk-out costs those 90 s, so an idle crew never
+  gets a good time.
+- Hooks: `Extras.setup` in `game_state.gd`; `join_step` first in the join
+  screen's `_handle_input`; `run_begin` in the house's `_ready`, `run_show` in
+  the search, `run_end` when the night round ends; `run_hide` when the join
+  screen continues, on the pause menu's way out and when the party ends.
+- Tests: `tests/test_contest.gd`. See it: add `--contest` to a demo's arguments.
 
 ### Asset names (the art and audio contract)
 

@@ -29,6 +29,22 @@ Rules: no `Math.random`/`Date` in `sim/`; no text on screen; both children alway
 numbers of things, mirrored; a child's input never ends or hurts the run; every cell of a blueprint is placed
 exactly once, with a `place` event (tests hold this).
 
+## The contest and the wolf's switch
+
+Both come from `@shared/runtime/extras.ts` and are wired in `main.ts` only; `sim/` gets plain data and never imports it.
+
+- **Contest: time.** The value is `state.work`: seconds of `day` and `build` until the building is complete, plus the smash
+  from the end of the climbing on until the last block (slow motion counts less, like `smash.time`). Nights are left out
+  because letting the visitors in would be the quickest way through them. `begin` in `startGame`, `show` every frame, `end`
+  in the first frame of the party, `hide` in `toJoin`. The bot needs about 2:30, mashing 6:30 to 6:50, a crew that waits for
+  the help nearly 8 minutes.
+- **The wolf's switch** is the `helper` argument of `createSim` / `startAt`. `callWolf` (`friends.ts`) decides every tick
+  whether the wolf is in the game (`state.wolf.here`); the view draws it only then, in every phase. **The exception:** with the
+  switch off it still comes while a child's seat is empty, since nobody else can do that child's share, and takes only that
+  child's blocks. When the child is back it puts down what it carried and is gone. A day cannot get stuck without it:
+  after `DAY_MAX` / `BUILD_MAX` the missing loads fly in (`rush`).
+- Tests: `tests/extras.test.ts`. Captures: add `&contest` or `&helper=0` to a `?demo=` address.
+
 ## The fast loop
 
 1. `make look LOOK="day1@12"`: a still of second 12 of a bot run, the same picture every time, with draw calls

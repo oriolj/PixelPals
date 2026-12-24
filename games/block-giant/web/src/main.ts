@@ -4,9 +4,11 @@
  * Demo screens: join, build, stand, walk, dance, sleep, and every job (TASKS).
  */
 import { Players } from '@shared/input/players.ts';
+import { Extras } from '@shared/runtime/extras.ts';
 import { Lobby, Session } from '@shared/runtime/lobby.ts';
 import { run, urlOptions, type Press } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
+import { Contest } from './contest.ts';
 import { TASKS, TICK, type GameEvent, type Inputs, type JoinSeat, type Present, type Screen, type Seat, type SeatInput, type Sim } from './contract.ts';
 import { botInputs } from './sim/bot.ts';
 import { createSim, startAt } from './sim/index.ts';
@@ -26,17 +28,22 @@ let joinDemo = -1;          // seconds into the scripted join screen, -1 = real 
 const sit = (seat: number) => audio.join(seat as Seat);
 const lobby = new Lobby(players, sit);
 const session = new Session(players, sit);
+// Clear of the grown-up on the giant's head, and of the sleeping giant and its stars.
+const extras = new Extras(players, { slug: 'block-giant', kind: 'points', hudAt: [30, 10], boardAt: [57, 122] });
+const contest = new Contest(extras);
 const present = () => session.present as Present;
 
 function startGame(at?: Screen): void {
   const seed = options.seed ?? Math.floor(Math.random() * 2 ** 31);
   sim = at ? startAt(seed, present(), at) : createSim(seed, present());
+  if (!bot || options.demo) contest.begin(); // a bot started from the console earns the family nothing
 }
 
 function toJoin(): void {
   sim = null;
   bot = session.paused = false;
   lobby.reset();
+  extras.hide();
 }
 
 function updateJoin(dt: number): void {
@@ -44,6 +51,7 @@ function updateJoin(dt: number): void {
     joinDemo += dt;
     for (const s of SEATS) players.setScripted(`demo:${s}`, { any: joinDemo > 1 + s && joinDemo % 1.4 < 0.2 });
   }
+  if (extras.join(dt)) return lobby.reset(); // its panel is open
   if (!lobby.update(dt)) return;
   session.begin();
   startGame();
@@ -64,7 +72,7 @@ const inputs = (presses: readonly Press[]): Inputs => SEATS.map((seat): SeatInpu
 run<GameEvent>({
   update: (dt) => { if (sim) updateGame(sim.state, dt); else updateJoin(dt); },
   running: () => sim !== null && !session.paused && !sim.state.done,
-  tick: (presses) => sim!.step(bot ? botInputs(sim!.state, present()) : inputs(presses)),
+  tick: (presses) => contest.step(sim!, bot ? botInputs(sim!.state, present()) : inputs(presses)),
   draw(events, dt) {
     audio.update(sim?.state ?? null, events, session.paused || dt === 0);
     if (sim) return view.renderGame(sim.state, events, dt, session.paused);

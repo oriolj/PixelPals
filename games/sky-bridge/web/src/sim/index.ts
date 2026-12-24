@@ -14,8 +14,8 @@ import { GUST_TIME, GUSTS, WAKE_SECONDS } from './tuning.ts';
 import { approach } from './util.ts';
 import { fillGround, groundAt, putGround, read, type World } from './world.ts';
 
-export const createSim = (seed: number, present: Present): Sim & Seats => {
-  const w = createWorld(Number.isFinite(seed) ? seed : 1, [...present]);
+export const createSim = (seed: number, present: Present, helper = true): Sim & Seats => {
+  const w = createWorld(Number.isFinite(seed) ? seed : 1, [...present], helper);
   w.events.push({ type: 'phase', phase: 'travel' }, { type: 'arrive', island: 0 });
   return {
     state: w.state,
@@ -42,8 +42,8 @@ const REACHED: Record<Moment, (s: GameState) => boolean> = {
 };
 export const MOMENTS = Object.keys(REACHED) as Moment[];
 /** A run played by the bot up to a moment, so everything before it is real. */
-export function startAt(seed: number, present: Present, moment: Moment): Sim & Seats {
-  const sim = createSim(seed, present);
+export function startAt(seed: number, present: Present, moment: Moment, helper = true): Sim & Seats {
+  const sim = createSim(seed, present, helper);
   for (let i = 0; i < (20 * 60) / TICK && !REACHED[moment](sim.state); i++) sim.step(botInputs(sim.state, present));
   return sim;
 }
@@ -55,7 +55,7 @@ function newKid(present: boolean, i: KidIndex, isle: { cx: number; cz: number; t
   };
 }
 
-function createWorld(seed: number, present: Present): World {
+function createWorld(seed: number, present: Present, helper: boolean): World {
   const rng = createRng(seed), { layout, gems, stars } = buildLayout(rng), home = layout.islands[0], pen = layout.islands[1];
   const kids: [Kid, Kid] = [newKid(present[1], 0, home), newKid(present[2], 1, home)];
   const cart = { x: home.cx - 4, y: home.top, z: home.cz };
@@ -67,14 +67,14 @@ function createWorld(seed: number, present: Present): World {
     },
     kids, gems, stars, flights: [],
     animals: [0, 1, 2, 3].map((i) => ({ x: pen.cx + (i - 1.5) * 3, y: pen.top, z: pen.cz + (i % 2 ? 2.7 : -2.7), face: i, mode: 'graze', speed: 0, hop: 0 })),
-    helper: { x: cart.x, y: 4, z: -2, active: false, face: Math.PI / 2, block: null },
+    helper: { x: cart.x, y: 4, z: -2, here: helper || !(present[1] || present[2]), active: false, face: Math.PI / 2, block: null },
     gust: { phase: 'calm', dir: 1, strength: 0, time: 0 },
     dragon: { mode: 'asleep', modeTime: 0, tickle: 0 },
-    treasure: 0, slide: { t: 0, lean: [0, 0, 0], twirl: [0, 0, 0] }, done: false,
+    treasure: 0, clock: 0, slide: { t: 0, lean: [0, 0, 0], twirl: [0, 0, 0] }, done: false,
   };
   const memory = (k: Kid) => ({ edge: 0, auto: 0, sinceA: 9, hold: 0, arc: null, safe: { x: k.x, y: k.y, z: k.z }, mined: 0, placedAt: -99 });
   const w: World = {
-    state, present, rng, events: [], ground: new Map(), flying: [], ids: 0, kids: [memory(kids[0]), memory(kids[1])],
+    state, present, helper, rng, events: [], ground: new Map(), flying: [], ids: 0, kids: [memory(kids[0]), memory(kids[1])],
     cart: { idle: 0, stuck: 0, best: cart.x, falls: 0, lost: false, arc: null, row: Math.floor(cart.x), shake: 0, bump: 0 },
     comboAt: -99, helperWait: 0, helperBlock: 0, gustWait: 4, trail: [], fireworkWait: 0.5, rockets: 0, stripes: [3, 1, 5], sheepCall: false, atCastle: false,
   };
@@ -106,6 +106,7 @@ function step(w: World, raw: Inputs): ReturnType<Sim['step']> {
   s.time += dt;
   s.phaseTime += dt;
   s.legTime += dt;
+  if (s.phase === 'travel') s.clock += dt;
   stepGust(w, dt);
   const leg = s.leg;
   stepCart(w, inputs[0], dt);

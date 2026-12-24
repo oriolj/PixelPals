@@ -26,6 +26,7 @@ var album: AlbumModel
 ##   seen     species ids photographed this run (new or repeat), in order
 ##   bonus    bonus subject -> count ("bubble", "shell", "rock_smile", "starfish")
 ##   whale    true if the whale was photographed this run
+##   best     species id (and the whale) -> its best centred photo this run, 0..1
 var session := {}
 ## Run length override in seconds (0 = the normal 6 minutes). Demo and tests.
 var run_seconds := 0.0
@@ -47,6 +48,7 @@ var _root: Node
 
 
 func _ready() -> void:
+	Extras.setup({"kind": "points"})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):
@@ -85,7 +87,7 @@ func _running_tests() -> bool:
 
 
 func new_session() -> void:
-	session = {"new": [], "repeats": {}, "seen": [], "bonus": {}, "whale": false}
+	session = {"new": [], "repeats": {}, "seen": [], "bonus": {}, "whale": false, "best": {}}
 
 
 ## Called by main.gd once the tree is ready.

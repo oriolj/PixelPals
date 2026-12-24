@@ -108,6 +108,8 @@ export interface GameState {
   weapons: [Weapon, Weapon];       // missiles (seat 1), laser (seat 2)
   missiles: Missile[];
   total: number; destroyed: number; stars: number;
+  clearedAt: number | null;        // the time when the city was down (T.early), null = still standing
+  earned: number;                  // of `destroyed`: what fell until then while a grown-up drove, not the autopilot
   slow: number;                    // seconds of slow motion left
   landmarks: Landmark[];
   rocket: Runaway | null;

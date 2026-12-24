@@ -51,6 +51,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):  # the grown-up's panel is open
+		hold = 0.0
+		return
 	var joined_now: Array[String] = []
 	# Leave first, so a seat freed this frame can be taken next frame.
 	for s in Players.SEAT_COUNT:
@@ -110,6 +113,7 @@ func _continue() -> void:
 	hold = 0.0
 	Sfx.play("select")
 	next_screen = "select"
+	Extras.run_hide()  # the corner hint belongs to this screen only
 	set_process(false)
 	if auto_goto:
 		Game.goto.call_deferred("select")

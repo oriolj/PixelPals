@@ -46,6 +46,9 @@ const SPAWN_EVERY := 12.0
 # Run
 const DELIVERIES_TO_WIN := 12
 const RUN_SECONDS := 360.0
+# The contest (shared Extras): the crew's score
+const POINTS_RIDE := 10      # per passenger brought home
+const POINTS_PERFECT := 5    # ...and this much more when the stop was perfect
 # The cow on the track
 const COW_PATIENCE := 2.0
 const COW_SEE := 460.0
@@ -76,7 +79,12 @@ var auto_whistle := false
 var passengers: Array[Dictionary] = []  # {id, colour, state: waiting|aboard|home, station, seat, born}
 var deliveries: Array[int] = []
 var perfect_stops := 0
+## Passengers brought home at a perfect stop.
+var perfect_rides := 0
+## Daylight left when the last passenger got home (0 when night ended the run).
+var seconds_left := 0.0
 var dock_station := -1
+var dock_perfect := false
 var doors_open := false
 var dock_t := 0.0
 var hop_t := 0.0
@@ -221,12 +229,21 @@ func end_run() -> void:
 	if ended:
 		return
 	ended = true
+	if deliveries.size() >= DELIVERIES_TO_WIN:
+		seconds_left = maxf(0.0, run_len - time)
 	if mode == "docked" or mode == "rollback":
 		_finale_station = -2  # already at a platform: stay there
 		train.speed = 0.0
 	mode = "finale"
 	doors_open = false
 	event.emit("run_end", {"deliveries": deliveries.size()})
+
+
+## The crew's score for the contest. Counted per passenger, not per stop, so
+## stopping again and again earns nothing; the daylight left counts only when
+## everybody got home.
+func score() -> int:
+	return deliveries.size() * POINTS_RIDE + perfect_rides * POINTS_PERFECT + int(seconds_left)
 
 
 # ---------------------------------------------------------------- points
@@ -383,6 +400,7 @@ func _dock(station: int, perfect: bool) -> void:
 	train.speed = 0.0
 	throttle = 0.0
 	dock_station = station
+	dock_perfect = perfect
 	doors_open = false
 	dock_t = 0.0
 	hop_t = 0.0
@@ -432,6 +450,7 @@ func _exchange_one() -> void:
 			p.seat = -1
 			p.station = dock_station
 			deliveries.append(p.colour)
+			perfect_rides += int(dock_perfect)
 			event.emit("delivered", {"passenger": p, "station": dock_station, "count": deliveries.size()})
 			return
 	var queue := waiting_at(dock_station)

@@ -31,6 +31,8 @@ export function stepCart(s: GameState, m: CartMemory, dig: DigMemory, input: Sea
   /** Where to go from a cell: where the stick points if there is a way, else straight on. */
   const next = (c: number, r: number): Dir => {
     if (open(c, r, main)) return main;
+    // Without the mole nobody else may dig out a find beside the track: A held towards the rock stops the cart there to drill.
+    if (!s.helper && input.a && moving(main) && cellAt(s, c + main.x, r + main.y) !== BEDROCK) return STOP;
     if (open(c, r, side)) return side;
     return !same(main, back(cart.dir)) && cart.speed > 0.4 && open(c, r, cart.dir) ? cart.dir : STOP;
   };

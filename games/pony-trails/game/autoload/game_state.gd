@@ -24,6 +24,15 @@ const WALL_PATH := "user://rosette_wall.json"
 const DEMO_WALL_PATH := "user://rosette_wall_demo.json"
 const TEST_WALL_PATH := "user://test_rosette_wall.json"
 
+## The contest (Extras, off by default): what the crew's own hands are worth.
+## Whatever the assists, the cat or the self-steering foal do is worth nothing,
+## and so is every NEIGH. A clean jump on the trail is worth more the
+## faster she goes (walk, trot, canter): a slow ride makes the apples easier.
+const JUMP_POINTS: Array[int] = [1, 3, 6]
+const POINTS := {"patch": 1, "hoof": 1, "apple": 1, "flower": 1, "lucky": 5,
+	"show_jump": 3, "foal_jump": 2, "colour": 3}
+const CAT_ICON: Array[String] = ["o.....o", "oo...oo", "ooooooo", "okoooko", "ooooooo", "owwqwwo", ".owwwo."]
+
 ## Original cast: committed, shippable.
 const ORIGINAL_RIDERS := ["penguin", "monkey", "fox", "frog", "robot"]
 var roster: Array[String] = []
@@ -38,6 +47,7 @@ var foal_coat := "palomino"
 ##   apples, flowers, lucky   picked up by the foal on the trail
 ##   clean_jumps  the mare's clean jumps (trail and show)
 ##   foal_jumps   the foal's hops over its mini jumps
+##   points       the crew's points in the contest
 ##   rosettes     [{"who": "mare"|"foal"|"rider0".., "colour": String}]
 var day := {}
 
@@ -87,6 +97,8 @@ func _ready() -> void:
 	wall = RosetteWall.new(path)
 	wall.load_file()
 	new_day()
+	Extras.setup({"kind": "points", "helper": CAT_ICON, "hint_at": Vector2(305, 160),
+		"hud_at": Vector2(120, 8), "board_at": Vector2(267, 123)})
 	if quit_after > 0.0:
 		get_tree().create_timer(quit_after).timeout.connect(get_tree().quit)
 
@@ -116,6 +128,8 @@ func set_root(root: Node) -> void:
 
 
 func goto(screen_name: String) -> void:
+	if screen_name == "join" or screen_name == "select":
+		Extras.run_hide()
 	if _root == null:
 		current_name = screen_name
 		screen_changed.emit(screen_name)
@@ -146,7 +160,13 @@ func start_screen() -> String:
 
 func new_day() -> void:
 	day = {"ribbon": -1, "carrots": 0, "apples": 0, "flowers": 0, "lucky": 0,
-		"clean_jumps": 0, "foal_jumps": 0, "rosettes": [], "saved": false}
+		"clean_jumps": 0, "foal_jumps": 0, "points": 0, "rosettes": [], "saved": false}
+
+
+## Adds to the crew's points (shown only while the contest is on).
+func score(n: int) -> void:
+	day.points = int(day.points) + n
+	Extras.run_show(day.points)
 
 
 func ribbon_name() -> String:

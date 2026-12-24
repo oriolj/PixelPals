@@ -121,6 +121,21 @@ Sounds (`tools/sfx.py`, 44.1 kHz mono, SFX at -15 LUFS): `dig_1..3`, `scoop`,
   boomer seated, a surprise boom goes off every 20 s.
 - **party:** the truck tips, the treasures bounce into a row, then select.
 
+### The contest (shared `Extras`, off by default)
+
+Kind `points`, set up in `game_state.gd`. There is no helper character here.
+
+- **Value:** `dig.gd::score`, the sum of `Rules.treasure_points(time, run_len)`
+  over the treasures uncovered in `State.RUN`: `10 + int(40 * left * left)`, where
+  `left` is the share of the run still to go. The fountain and everything after
+  the time limit score nothing. Small finds, booms and dug cells never score, so
+  neither mashing nor waiting pays.
+- **Hooks:** the panel step comes first in `join.gd::_handle_input`; `run_begin` in
+  the dig's `_ready`, `run_show` in `step`, `run_end` in `_finish` (once, before the
+  party). `run_hide` runs when the join screen, a paused run or the party is left.
+- **Party:** with the contest on, the truck stops further left and the dancers stand
+  further right, so the top five fits between them. Off, nothing moves.
+
 ## Proposed shared changes (not made yet; make them in `shared/`)
 
 - `art.gd`: an `Art.image(name) -> Image` accessor (what `scripts/art_image.gd` does).

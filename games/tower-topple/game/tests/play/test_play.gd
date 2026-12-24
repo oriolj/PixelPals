@@ -24,6 +24,9 @@ func after_each() -> void:
 	Game.tower_seconds = Game.DEFAULT_TOWER_SECONDS
 	Game.reset_results()
 	PhysicsServer2D.set_active(true)
+	Extras.run_hide()
+	Extras.contest = false
+	Extras.board = []
 
 
 func _seats(n: int) -> void:
@@ -300,6 +303,98 @@ func test_run_ends_after_three_towers() -> void:
 	assert_eq(p.next_screen, "party")
 	assert_eq(Game.tower_heights, [0, 1, 2] as Array[int])
 	assert_eq(Game.stars, 3)
+
+
+# ---------------------------------------------------------------- the contest
+
+func test_points_are_flags_plus_the_blocks_not_needed() -> void:
+	_seats(3)
+	_screen()
+	p.drops = 6
+	p.update_height(100.0)
+	assert_eq(p.points, 2, "one per flag")
+	_press("demo:2")
+	assert_eq(p.points, 2, "the toddler's early presses change nothing")
+	p.update_height(Rules.CLOUD_HEIGHT)
+	_step()
+	assert_true(p.lit)
+	assert_eq(p.points, Rules.FLAGS + Rules.MAX_DROPS - 6)
+
+
+func test_points_stop_when_the_button_lights() -> void:
+	_seats(3)
+	_screen()
+	p.update_height(100.0)
+	p.light()
+	assert_eq(p.points, 2, "no spare blocks below the clouds")
+	p.update_height(Rules.CLOUD_HEIGHT)
+	assert_eq(p.stars, Rules.FLAGS, "the flags still pop")
+	assert_eq(p.points, 2, "waiting earns nothing")
+	_press("demo:2")
+	assert_eq(p.phase, p.Phase.TOPPLE)
+	assert_eq(p.points, 2, "and the topple costs nothing")
+
+
+func test_an_idle_crew_scores_nothing() -> void:
+	_seats(3)
+	Game.tower_seconds = 1.0
+	_screen()
+	_step({}, 60)
+	assert_true(p.lit)
+	assert_eq(p.points, 0)
+
+
+func test_the_crane_alone_scores_nothing() -> void:
+	_seats(3)
+	_screen()
+	Players.leave(0)
+	p.update_height(Rules.CLOUD_HEIGHT)
+	_step()
+	assert_true(p.lit)
+	assert_eq(p.points, 0)
+
+
+func _run_three_towers() -> void:
+	for tower in 3:
+		p.update_height(100.0)
+		p.light()
+		p.try_topple()
+		for i in 600:
+			if p.tower_index != tower or p.next_screen != "":
+				break
+			_step()
+	assert_eq(p.next_screen, "party")
+
+
+func test_a_finished_run_is_kept_once() -> void:
+	Extras.contest = true
+	_seats(3)
+	_screen()
+	_run_three_towers()
+	_step({}, 30)
+	assert_eq(Extras.board.map(func(r): return int(r.value)), [6])
+
+
+func test_contest_off_keeps_and_shows_nothing() -> void:
+	_seats(3)
+	_screen()
+	_run_three_towers()
+	assert_eq(Extras.board, [])
+	assert_eq(Extras._showing, "")
+
+
+func test_a_run_left_through_the_pause_is_not_kept() -> void:
+	Extras.contest = true
+	_seats(3)
+	_screen()
+	p.update_height(100.0)
+	_step()
+	assert_eq(Extras._showing, "hud")
+	_press("demo:0", "start")
+	_press("demo:0", "b")
+	assert_eq(p.next_screen, "join")
+	assert_eq(Extras.board, [])
+	assert_eq(Extras._showing, "")
 
 
 # ---------------------------------------------------------------- more

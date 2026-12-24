@@ -99,6 +99,7 @@ func step(dt: float) -> void:
 	var was := show.phase
 	for e in show.step(dt, input):
 		_event(e)
+		_score(e, input)
 	if show.phase == ShowCourse.Phase.ROSETTES and was != ShowCourse.Phase.ROSETTES:
 		_start_rosettes()
 	_move_horses(dt)
@@ -166,6 +167,16 @@ func _event(e: String) -> void:
 			nod_t = 1.0
 			Sfx.play("munch")
 			Sfx.play("foal_neigh")
+
+
+## The contest: only what somebody pressed counts, never the self-steering foal.
+func _score(e: String, input: Dictionary) -> void:
+	if e == "jump_clean":
+		Game.score(Game.POINTS.show_jump)
+	elif e == "foal_jump_clean" and not Game.foal_auto():
+		Game.score(Game.POINTS.foal_jump)
+	elif e == "pick_match" and input.dir != Vector2i.ZERO:
+		Game.score(Game.POINTS.colour)
 
 
 func _start_rosettes() -> void:

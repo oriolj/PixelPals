@@ -29,7 +29,15 @@ about 9 minutes and ends with a party at Mission Control.
   works by itself and the Pilot's A is the camera too.
 - On the select screen, the Pilot's up/down picks where the mission starts:
   Earth orbit, the Mars landing or the Mars surface.
-- Photos stay in memory for the party; nothing is saved.
+- Photos stay in memory for the party; they are never saved.
+- **The contest (off by default):** on the join screen the Pilot pushes up to
+  open a small panel, A switches the trophy on or off, down closes it. When it
+  is on, the crew's points show at the bottom of the screen and the party shows
+  the five best missions, kept on this computer. Points come from modules
+  fitted, a rover lowered by the Pilot and rocks drilled, and quick work is worth
+  up to double (500 at most). What the game does by itself is worth nothing, and
+  neither are photos. Only a whole mission counts: one started at Mars has no
+  points.
 
 ## Run it
 

@@ -14,7 +14,7 @@ wheel. The 2-year-old's any button makes the nearest animal sing and dance.
 - **Seat 2, Feeder** (5-year-old): 4 directions pick a food, "a" throws it.
 - **Seat 3, Singer** (2-year-old, optional): any button, an animal sings.
 
-No game over, no text, no timer on screen. A run is 12 meals (every animal
+No game over, no text, no timer on screen (the optional contest adds a score, never a clock). A run is 12 meals (every animal
 eats twice, about 5 minutes) or 7 minutes, when the keeper rings the bell.
 Load the **video-games** skill (`~/git/oriolj/LLM_SKILLS/skills/video-games/SKILL.md`).
 
@@ -100,6 +100,19 @@ Game code (`game/scripts/`):
   out every 7-11 s.
 - 6 meals = a round: "feeding done" dance, then round two. 12 meals = the end
   dance, then the party. 7 minutes = the bell: every animal gets a snack.
+
+### The contest (shared `Extras`, off by default)
+
+`game/autoload/extras.gd` is the symlinked shared block (panel, HUD, top five, storage). This game only plugs in:
+
+- `Game._ready`: `Extras.setup`, kind `points`, and where the pictures go.
+- `join.gd`: `Extras.join_step` comes before the screen's own input; the hint is hidden on the way out.
+- `zoo.gd`: `run_begin` in `_ready`; `_meal` adds `Rules.meal_points(animal.waited)` and shows it;
+  `run_end` in `_finish` (12 meals or the bell); `run_hide` in `_back_to_join`. `party.gd` hides the top five when it ends.
+- Points per meal: `5 + ceil(max(0, 30 - seconds hungry))`, so at most 35, and 420 a run (about 360 is
+  very quick play). `Animal.waited` stands still in a pause. The bell's snacks score nothing.
+- **Wrong food must stay funny**: it never takes points, and there is no "first try" bonus to miss. The score belongs
+  to the whole crew and never goes down. Tests: `tests/zoo/test_contest.gd`.
 
 ### Asset names (the art and audio contract)
 

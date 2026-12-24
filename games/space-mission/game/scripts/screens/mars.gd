@@ -42,6 +42,9 @@ const PHONE_TIME := 5.0
 const SUNSET_MARGIN := 150.0
 const EARTH_DOT := Vector2(62, 26)
 const CAM_LEAD := 110.0
+## The contest: points for a rock, and the seconds since the last one for full speed points and for none.
+const ROCK_POINTS := 10
+const ROCK_QUICK := Vector2(9, 19)
 
 var auto_goto := true
 var next_screen := ""
@@ -60,6 +63,8 @@ var drilling := -1
 var drill_t := 0.0
 var poke_t := 0.0
 var in_range_t := 0.0
+var rock_t := 0.0                # since the last rock
+var drill_by_hand := false
 var heli_auto_t := 0.0
 var events: Array[String] = []
 var tray: Array[String] = []     # samples in this rover's tray (this stage)
@@ -190,6 +195,7 @@ func pick(dir: Vector2i) -> int:
 
 
 func _arm_step(dt: float) -> void:
+	rock_t += dt
 	if drilling != -1:
 		drill_t += dt
 		if int(drill_t * 20.0) % 3 == 0:
@@ -214,7 +220,7 @@ func _arm_step(dt: float) -> void:
 	if a:
 		var i := pick(dir)
 		if i != -1:
-			start_drill(i)
+			start_drill(i, true)
 		else:
 			poke_t = POKE_TIME   # a miss just pokes the ground; try again
 			events.append("poke")
@@ -224,10 +230,12 @@ func _arm_step(dt: float) -> void:
 		return
 	var wait := AUTO_EMPTY if Game.arm_auto() else AUTO
 	if not near.is_empty() and in_range_t >= wait:
-		start_drill(near[0])
+		# With no Arm seat the arm always drills alone: the driving is what counts.
+		start_drill(near[0], Game.arm_auto() and rover.idle < Rover.AUTO_AFTER)
 
 
-func start_drill(i: int) -> void:
+func start_drill(i: int, by_hand := false) -> void:
+	drill_by_hand = by_hand
 	drilling = i
 	drill_t = 0.0
 	in_range_t = 0.0
@@ -238,6 +246,9 @@ func start_drill(i: int) -> void:
 func _collect(i: int) -> void:
 	var kind: String = targets[i].kind
 	targets[i].drilled = true
+	if drill_by_hand:
+		Game.add_score(ROCK_POINTS, rock_t, ROCK_QUICK)
+	rock_t = 0.0
 	Game.samples.append(kind)
 	tray.append(kind)
 	drilling = -1
@@ -286,6 +297,7 @@ func _helicopter(dt: float) -> void:
 
 func _finish() -> void:
 	phase = Phase.DONE
+	Extras.run_end(Game.score)
 	Sfx.play("quindar_out")
 	LoopAudio.set_on(_hum, false)
 	LoopAudio.set_on(_buzz, false)

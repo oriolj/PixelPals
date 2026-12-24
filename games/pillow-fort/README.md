@@ -20,6 +20,13 @@ under pillows, blankets, box lids, the curtain and the bed.
   party, then everyone yawns.
 - Pause: the flashlight's Start (Esc). In the pause, B (Q) goes back to joining.
 
+**The contest** (off by default): on the join screen the grown-up pushes up, a
+panel with a trophy opens, A switches it and down closes it. With it on, the
+round shows one score for the whole crew and the party shows the top five of
+this machine. A toy is worth more the sooner it is found after the last one, and
+twice as much when the flashlight is on it. Empty spots cost nothing, and toys
+that walk out by themselves give nothing.
+
 Seats fill in the order devices press a button; pads and keyboard can be
 mixed, and one keyboard is enough for all three seats.
 

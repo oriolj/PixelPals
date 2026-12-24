@@ -8,7 +8,7 @@ import { grownupBot } from './bot.ts';
 import { dropPiece, nextPiece, parkCart, stepCart } from './cart.ts';
 import { newCreature } from './creatures.ts';
 import { startChoose, stepChoose } from './finale.ts';
-import { stepSheep, stepWolf } from './friends.ts';
+import { callWolf, stepSheep, stepWolf } from './friends.ts';
 import { designHouse } from './house.ts';
 import { letIn, nightOver, startNight, stepLamp, stepVisitors } from './night.ts';
 import { newSmash, startParty, startSmash, stepParty, stepSmash } from './smash.ts';
@@ -19,24 +19,24 @@ import { clearYard, dropCarried, growNodes, stepKid, stepLoose } from './yard.ts
 
 const walker = (present: boolean, x: number, z: number): Walker => ({ present, x, y: 0, z, facing: 0, speed: 0, action: 'walk', actionTime: 0 });
 
-function newWorld(seed: number, present: Present): World {
+function newWorld(seed: number, present: Present, helper: boolean): World {
   const { plan, style } = designHouse(seed);
   const kid = (i: 0 | 1): Kid => ({ ...walker(present[i + 1], i ? 3 : -3, 3), carry: [], delivered: 0, hint: null });
   const memory = () => ({ cooldown: 0, repeat: 0, placeIn: 0, lastBoulderHit: -9, tickled: 0, dirX: 0, dirZ: 0 });
   const s: GameState = {
-    seed, time: 0, phase: 'day', phaseTime: 0, round: 0, clock: 0.3, complete: false,
+    seed, time: 0, work: 0, phase: 'day', phaseTime: 0, round: 0, clock: 0.3, complete: false,
     house: { plan, built: plan.map(() => false) }, style,
     creature: { ...newCreature('dragon', 'duck', 'wheels'), ...CREATURE_AT },
     nodes: [], loose: [],
     grownup: { ...walker(true, 0, 2.4), mode: 'cart', vx: 0, vz: 0, flash: 0 },
     kids: [kid(0), kid(1)],
     crane: { piece: 0, ready: false, depot: { x: 0, z: 8 }, dock: { x: 0, z: 1.5 }, holding: false, aiming: false, sway: 0, tolerance: T.TOLERANCE, misses: 0 },
-    wolf: { x: 2.6, y: 0, z: 1.3, facing: 0, speed: 0, carry: null, carryKid: 0, happy: 0 },
+    wolf: { x: 2.6, y: 0, z: 1.3, facing: 0, speed: 0, carry: null, carryKid: 0, happy: 0, here: helper || !present[1] || !present[2] },
     sheep: [-1, 1].map((d, id) => ({ id, x: d * 5, y: 0, z: 4.4, facing: d, speed: 0, bounce: 0 })),
     visitors: [], lanterns: [], cushions: [], guests: 0, smash: newSmash(), done: false,
   };
   return {
-    s, rng: createRng(seed), events: [], nextId: 1, held: [true, true, true],
+    s, rng: createRng(seed), events: [], nextId: 1, held: [true, true, true], helper,
     todo: { kid0: [], kid1: [], piece0: [], piece1: [], piece2: [], gift: [] },
     kids: [memory(), memory()],
     grownup: { swayV: 0, aim: 0, wait: 0, flashIn: 0, tickled: 0 },
@@ -95,6 +95,7 @@ function stepWork(w: World, dt: number): void {
     if (w.completeFor < T.COMPLETE_TIME) return;
     return build ? enter(w, 'smash') : s.round < DAYS - 1 ? enter(w, 'night') : enter(w, 'choose');
   }
+  s.work += dt;
   const kids = kidsDone(w), crane = s.crane.piece >= pieces(w);
   if (kids && crane) {
     s.complete = true;
@@ -133,6 +134,7 @@ function step(w: World, raw: Inputs): void {
   s.time += dt; s.phaseTime += dt;
   const inputs = raw.map((i) => i && { ...i, x: sane(i.x), y: sane(i.y) }) as Inputs;
   w.held = inputs.map((i) => i !== null) as World['held'];
+  callWolf(w);
 
   if (s.phase === 'smash') { if (stepSmash(w, inputs, dt)) enter(w, 'party'); }
   else if (s.phase === 'party') stepParty(w, inputs, dt);
@@ -175,15 +177,15 @@ function wrap(w: World): Sim {
     },
   };
 }
-export const createSim: CreateSim = (seed, present) => {
-  const w = newWorld(seed, present);
+export const createSim: CreateSim = (seed, present, helper = true) => {
+  const w = newWorld(seed, present, helper);
   enter(w, 'day', 0);
   return wrap(w);
 };
 
 /** For demos and captures: a run that begins later, with everything before it built. */
-export function startAt(seed: number, present: Present, phase: Phase, round: number): Sim {
-  const w = newWorld(seed, present), { house } = w.s;
+export function startAt(seed: number, present: Present, phase: Phase, round: number, helper = true): Sim {
+  const w = newWorld(seed, present, helper), { house } = w.s;
 
   house.plan.forEach((c, i) => {
     const today = phase === 'day' ? c.day < round : c.day <= round;

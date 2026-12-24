@@ -8,6 +8,7 @@ extends Node2D
 ## - kb:2 (Space + every loose key) is the toddler block: it prefers the
 ##   HONKER seat, and yields a lower seat to a real device when the seats are
 ##   full, because it has no "b" to leave and no stick to steer.
+## - The driver's UP opens the shared Extras panel, which then has the input.
 ## No text: seat colours, role icons, device icons and a key-shape legend.
 
 const HOLD_TIME := 1.0
@@ -72,6 +73,9 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- input
 
 func _handle_input(delta: float) -> void:
+	if Extras.join_step(delta):
+		hold = 0.0
+		return
 	var joined_now: Array[String] = []
 	# Leave first, so a seat freed this frame can be taken next frame.
 	for s in Players.SEAT_COUNT:

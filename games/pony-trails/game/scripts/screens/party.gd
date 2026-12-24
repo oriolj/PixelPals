@@ -31,6 +31,7 @@ var _confetti: Node2D
 
 func _ready() -> void:
 	record_day()
+	Extras.run_end(Game.day.points)
 	_confetti = Confetti.new()
 	_confetti.rate = 10.0
 	add_child(_confetti)

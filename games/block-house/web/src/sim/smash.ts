@@ -250,7 +250,7 @@ export function stepSmash(w: World, inputs: Inputs, real: number): boolean {
     return m2.over > T.SMASH_REST;
   }
 
-  m.time += dt;
+  m.time += dt; s.work += dt;
   drive(w, inputs, dt);
   m.power = powerAt(c.speed);
   for (const seat of SEATS) {

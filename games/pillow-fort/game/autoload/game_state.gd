@@ -45,6 +45,8 @@ var _root: Node
 
 
 func _ready() -> void:
+	# The top five sits over the bed, clear of the fort and the dancing toys.
+	Extras.setup({"kind": "points", "board_at": Vector2(264, 78)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

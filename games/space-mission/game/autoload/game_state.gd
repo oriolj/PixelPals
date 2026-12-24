@@ -28,6 +28,8 @@ var sunrises := 0
 var site := ""                       # landing site picked: dunes|crater|ice|rocks
 var samples: Array[String] = []      # rock kinds drilled: red|grey|white|ice|shell
 var phoned_home := false
+## The contest's points (shown and kept by Extras only while it is on).
+var score := 0
 
 ## Multiplies the stage lengths (1.0 = the real ~9 minute mission). The demo
 ## driver shortens it so each capture reaches its stage's end.
@@ -45,6 +47,7 @@ var _root: Node
 
 
 func _ready() -> void:
+	Extras.setup({"kind": "points", "hud_at": Vector2(160, 171), "board_at": Vector2(266, 90)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):
@@ -85,6 +88,8 @@ func set_root(root: Node) -> void:
 
 
 func goto(screen_name: String) -> void:
+	if screen_name in ["join", "select"]:
+		Extras.run_hide()  # the mission was left, or its party is over
 	if _root == null:
 		current_name = screen_name
 		screen_changed.emit(screen_name)
@@ -122,6 +127,20 @@ func new_mission() -> void:
 	site = ""
 	samples.clear()
 	phoned_home = false
+	score = 0
+
+
+## The contest measures whole missions only: one started at a later stage has no score.
+func begin_contest() -> void:
+	if start_stage == 0:
+		Extras.run_begin()
+
+
+## One job done by hand: `base` points plus up to as many again for being quick
+## (all of them within `quick.x` seconds, none from `quick.y` on).
+func add_score(base: int, seconds: float, quick: Vector2) -> void:
+	score += base + roundi(base * clampf(inverse_lerp(quick.y, quick.x, seconds), 0.0, 1.0))
+	Extras.run_show(score)
 
 
 func rider_of(seat: int) -> String:

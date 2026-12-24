@@ -44,7 +44,7 @@ function createWorld(seed: number, present: Present): World {
       seed, time: 0, phase: 'roll', phaseTime: 0, round: 0, things: [],
       ball: newBall(), sleds: [newSled(present[1], 0), newSled(present[2], 1)],
       snowman: { radii: [], turn: 0, stuck: [], cursor: [{ x: -0.4, v: 0.6 }, { x: 0.4, v: 0.6 }] },
-      stars: 0, done: false,
+      stars: 0, heaps: 0, done: false,
     },
     events: [], waiting: [], welcomed: [false, false],
     stickQueue: [{ wait: 0, asked: false }, { wait: 0, asked: false }], sleds: [newMemory(), newMemory()], contact: new Map(),

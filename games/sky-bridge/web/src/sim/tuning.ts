@@ -23,6 +23,8 @@ export const GUSTS = [0, 0.7, 1, 0.9, 0.5, 0.9];
 export const GUST_TIME = { warn: 1.1, blow: 1.3, calmMin: 4.5, calmMore: 3 };
 /** The helper bird keeps the bridge at least this far along: (legTime - wait) / span, by how many children play. */
 export const HELP_BY_KIDS = [{ wait: 3, span: 32 }, { wait: 14, span: 42 }, { wait: 22, span: 42 }];
+/** Seconds on the crew's clock for a block the bird laid: about what it saves. Without it an idle crew would beat a busy one. */
+export const HELPER_COSTS = 1;
 export const FALL = { depth: 6, back: 1.35 };
 export const LAUNCH_SECONDS = 2.6;
 export const WAKE_SECONDS = 4;

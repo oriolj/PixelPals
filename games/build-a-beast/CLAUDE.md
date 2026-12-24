@@ -11,6 +11,7 @@ Design: [PLAN.md](PLAN.md). Shared web blocks: [../../shared/web/README.md](../.
 |---|---|---|
 | `src/models/` | the twelve figures as voxels, parts, pivots and rider spots: pure data | contract |
 | `src/sim/` | the whole game as pure, seeded, 60 Hz TypeScript; `tuning.ts` has every number; `bot.ts` plays | contract, models, `@shared/rng.ts` |
+| `src/score.ts` | the contest's points, from the inputs, state and events of each tick | contract, models |
 | `src/view/` | everything Three.js; reads state and events, never writes them | contract, models, three, `@shared/blocks` |
 | `src/audio.ts` | sounds for events, music per phase, a voice per figure | contract, `@shared/audio` |
 | `src/main.ts` | puts it together: `Lobby` and `Session` from `@shared/runtime/lobby.ts` own joining, pausing and leaving, `run.ts` the loop | all |
@@ -21,6 +22,19 @@ blocks and targets; no block is ever refused; every press of A answers; only our
 A figure is always finished: `IMPATIENT` in `tuning.ts` makes waiting cubes jump in, and the crane helps itself
 after `CRANE.helpTries` misses. A new figure needs an entry in `MODEL_IDS`, its voxels in `models/`,
 a voice in `audio.ts`, and nothing else; `tests/models.test.ts` checks its shape.
+
+## The contest
+
+`Extras` (`@shared/runtime/extras.ts`, kind `points`, no helper) is used only in `main.ts`: its panel comes
+before `lobby.update`, `startGame` begins, `tick` shows, the start of the parade ends and records, `toJoin` hides.
+`score.ts` makes the value, at most 351 with a full crew: 108 cubes, 72 targets, 135 stars and
+12 per figure for its big pieces (shared by its two or three; a loose fit is worth half).
+
+- Only what people did counts: `own` in `burst` and `craneLand` (false once the crane or the table helped),
+  no `bonus` cubes, nothing for an empty seat. An idle crew still drives through some stars: 40 to 65 points.
+- A child's press less than `CALM` seconds after their last one earns nothing, so hammering does not pay.
+- `state.stars` is something else (it also counts duets and automatic pieces) and is not the score.
+- See it: `?demo=build2&t=25&contest`, and `__game.score`.
 
 ## The fast loop
 

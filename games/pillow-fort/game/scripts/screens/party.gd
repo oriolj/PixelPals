@@ -130,6 +130,7 @@ func step(dt: float) -> void:
 		yawned = true
 		Sfx.play("yawn")
 	if time >= DIM_FROM:
+		Extras.run_hide()  # the top five goes to bed with the lamp
 		var k := clampf((time - DIM_FROM) / DIM_TIME, 0.0, 1.0)
 		veil.color.a = DIM_ALPHA * k
 		if k >= 0.5:
@@ -149,6 +150,7 @@ func step(dt: float) -> void:
 			confetti.remove_at(i)
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(0, "a")):
 		done = true
+		Extras.run_hide()
 		Game.goto.call_deferred("select")
 
 

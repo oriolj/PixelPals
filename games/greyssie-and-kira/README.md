@@ -19,6 +19,13 @@ the sofa and bedtime.
   mouse, a sock, a ball of wool, a dust bunny), a hidden cat's tail pokes out
   further after a minute, and after 90 seconds it walks out and meows at you.
 
+**The contest (off by default).** On the join screen the grown-up pushes up: a
+panel with a clock opens. A switches the contest on or off; down, B or Start
+closes it. When it is on, a clock counts the time spent searching over the
+whole day (all four rounds, without the pauses, the cats running off or their
+dinner), and the party shows the family's five fastest days on this computer. The time
+belongs to the whole crew. A day left from the pause menu is not kept.
+
 Seats fill in the order devices press a button; pads and keyboard mix, and
 one keyboard is enough for all three.
 

@@ -67,6 +67,7 @@ func _ready() -> void:
 	if s:
 		_sizzle.stream = s
 	Sfx.music("music_kitchen")
+	Extras.run_begin()
 	_play_events()
 
 
@@ -107,6 +108,7 @@ func step(dt: float) -> void:
 	rules.self_sprinkle = not Players.is_seated(TOPPER)
 	_seat_input(dt)
 	rules.step(dt)
+	Extras.run_show(rules.points)
 	_play_events()
 	_step_fx(dt)
 	_update_sizzle()
@@ -154,11 +156,13 @@ func _pause_input() -> void:
 		Sfx.play("select")
 	elif Players.just_pressed(COOK, "b"):
 		Sfx.play("whoosh")
+		Extras.run_hide()
 		_leave("join")
 
 
 func _finish() -> void:
 	Game.plates = rules.plates.duplicate(true)
+	Extras.run_end(rules.points)  # the top five stays up during the party
 	_leave("party")
 
 

@@ -22,7 +22,8 @@ Makefile              shared tools + forwarding: make start (launcher) / make st
 pyproject.toml        one uv venv for every game's Python tools (Pillow, numpy)
 package.json          one node_modules for every Three.js game (make setup-web)
 shared/
-  godot/autoload/     players.gd (seats + input + the Back+Start quit combo), art.gd (sprite loader), sfx.gd (sound)
+  godot/autoload/     players.gd (seats + input + the Back+Start quit combo), art.gd (sprite loader), sfx.gd (sound),
+                      extras.gd (optional contest, helper switch)
   tools/shots.py      frame-capture inspection sheet
   web/                the same blocks for Three.js games: input, audio, TV host, capture tools
 games/<slug>/         one game each
@@ -57,7 +58,8 @@ shows both.
 **The `grownup-5-5` formula.** The grown-up still has the hard input. The two children have the
 SAME job with the same power, colour-coded, with equal numbers of everything: they compare. They
 get a stick with full direction and one button, their own character on a tether, and moments that
-need both of them. No separate scores, no competition for the same thing. No game over, no text.
+need both of them. No separate scores, no competition for the same thing. No game over, no text
+(the optional contest below shows digits, for the whole crew's run).
 
 ## Rules for every game
 
@@ -115,6 +117,15 @@ need both of them. No separate scores, no competition for the same thing. No gam
   themselves: `game/project.godot` = playable, a lone `PLAN.md` = "coming
   soon"; the card title is README.md's `# ` heading and the pitch the first
   paragraph under it, so keep those meaningful.
+- **Competition is optional and off by default** (Oriol, 2026-12-24). On the join screen the
+  grown-up pushes UP: a panel of pictures switches the contest (a score or a timer, with a
+  local top five) and, in a game that has one, the helper character. It is one shared block:
+  `shared/godot/autoload/extras.gd` (autoload `Extras`) and `shared/web/runtime/extras.ts`;
+  read its header. The result belongs to the whole crew, never one child against another;
+  with it off a game plays as if it did not exist; demos and tests never touch the family's
+  results. With a helper switched off a run must still be finishable, also with empty seats.
+  A new game gets it from the start, unless there is nothing fair to measure (Paint Party and
+  Garage Band have none).
 - **Verify before claiming.** Run `make test`, then `make shot` in the game
   and look at `shots/<screen>/sheet.png` (upscaled for inspection).
 

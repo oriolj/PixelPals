@@ -41,6 +41,7 @@ const POLAROID_POP := 0.25
 const POLAROID_FLY := 0.6
 const END_BUBBLES := 1.2
 const END_SUNSET := 3.2
+const END_SUNSET_BOARD := 7.0          # with the contest on: time to read the top five
 
 # Endesga 32 colours for drawn things.
 const C_INK := Color("#181425")
@@ -66,6 +67,8 @@ var paused := false
 var time := 0.0
 var run_len := Rules.RUN_SECONDS
 var end_t := 0.0
+var sunset_len := END_SUNSET
+var points := 0                      # the contest, for the whole crew
 
 var reef: ReefMap
 var creatures: Array = []           # Creatures.Creature, page species then the whale
@@ -162,6 +165,7 @@ func _ready() -> void:
 	Sfx.stop_music()
 	music = AudioLoop.looping(self, "music_reef", -8.0, AudioLoop.MUSIC_BUS if AudioLoop.music_bus() >= 0 else "Master")
 	hum = AudioLoop.looping(self, "sub_hum_loop", -22.0)
+	Extras.run_begin()
 
 
 func _process(delta: float) -> void:
@@ -314,6 +318,8 @@ func step(dt: float) -> void:
 			_lights_seat(dt)
 			_whale_check()
 			_trail()
+			points = Rules.contest_points(Game.session.best, run_len - time)
+			Extras.run_show(points)
 			if Rules.should_end(time, run_len, Game.session.seen.size()):
 				_start_end()
 		State.END_BUBBLES, State.SUNSET:
@@ -339,6 +345,7 @@ func _pause_input() -> bool:
 		set_paused(false)
 		Sfx.play("select")
 		state = State.DONE
+		Extras.run_hide()  # left early: not kept
 		Game.goto.call_deferred("join")
 		return true
 	return paused
@@ -527,6 +534,7 @@ func photograph(c) -> void:
 		s.new.append(c.id)
 	else:
 		s.repeats[c.id] = int(s.repeats.get(c.id, 0)) + 1
+	s.best[c.id] = maxf(score, float(s.best.get(c.id, 0.0)))
 	if not s.seen.has(c.id) and c.id != Species.WHALE:
 		s.seen.append(c.id)
 		last_new_t = time
@@ -633,6 +641,7 @@ func _ending(dt: float) -> void:
 		if end_t >= END_BUBBLES:
 			state = State.SUNSET
 			end_t = 0.0
+			_show_result()
 		return
 	# SUNSET: rise and bob at the surface, then the album.
 	var before := sub_pos.y
@@ -640,9 +649,19 @@ func _ending(dt: float) -> void:
 	if before > 8.0 and sub_pos.y <= 8.0:
 		Sfx.play("surface")
 		_burst_bubbles(sub_pos + Vector2(0, -6), 10)
-	if end_t >= END_SUNSET:
+	if end_t >= sunset_len:
 		state = State.DONE
+		Extras.run_hide()
 		Game.goto.call_deferred("album")
+
+
+## The contest's top five in the sunset sky, beside the sub and the sun.
+func _show_result() -> void:
+	if not Extras.running:
+		return
+	sunset_len = END_SUNSET_BOARD
+	Extras.board_at = Vector2(58 if sub_pos.x - cam.x >= 130.0 else 262, 80)
+	Extras.run_end(points)
 
 
 func sunset() -> float:

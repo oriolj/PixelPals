@@ -44,6 +44,10 @@ const SINGER_COOLDOWN := 0.8
 const IDLE_CALL_MIN := 7.0         # no singer: an idle animal calls out now and then
 const IDLE_CALL_MAX := 11.0
 
+# The optional contest: the crew's points, all from meals (never taken away).
+const MEAL_POINTS := 5             # every meal, however late
+const PROMPT_SECONDS := 30.0       # plus 1 for each second fed sooner than this
+
 const MUSIC_BPM := 100.0
 const BEAT := 60.0 / MUSIC_BPM
 
@@ -79,6 +83,12 @@ static func hint_for(wrong_tries: int) -> int:
 ## given how many wrong tries it already had (the third try always works).
 static func throw_succeeds(animal: String, food: String, wrong_tries: int) -> bool:
 	return accepts(animal, food) or wrong_tries >= ALWAYS_SUCCEEDS_AFTER
+
+
+## The crew's points for a meal, by how long the animal was hungry. A wrong food
+## takes nothing away: it only costs the seconds its joke lasts.
+static func meal_points(waited: float) -> int:
+	return MEAL_POINTS + ceili(maxf(0.0, PROMPT_SECONDS - waited))
 
 
 static func run_length(override_seconds: float) -> float:

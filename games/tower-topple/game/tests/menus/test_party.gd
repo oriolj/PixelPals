@@ -27,6 +27,9 @@ func after_each() -> void:
 	Game.reset_results()
 	Players.reset()
 	Players.clear_scripted()
+	Extras.run_hide()
+	Extras.contest = false
+	Extras.board = []
 
 
 func _party(heights: Array[int], stars: int) -> Node:
@@ -77,3 +80,17 @@ func test_builder_a_skips_after_the_guard() -> void:
 	Players.poll()
 	p.step(DT)
 	assert_eq(Game.current_name, "select")
+
+
+func test_the_top_five_goes_with_the_party() -> void:
+	assert_eq(_party([1, 2, 3] as Array[int], 6).shift, 0.0, "contest off: the towers stand where they always did")
+	Extras.contest = true
+	Extras.run_begin()
+	Extras.run_end(6)
+	var p := _party([1, 2, 3] as Array[int], 6)
+	assert_lt(p.shift, 0.0, "room for the top five")
+	assert_eq(Extras._showing, "board")
+	for i in 320:
+		p.step(DT)
+	assert_eq(Game.current_name, "select")
+	assert_eq(Extras._showing, "")

@@ -41,6 +41,8 @@ var _root: Node
 
 
 func _ready() -> void:
+	# Under the tower counter (the crane owns the top centre); right of the party's towers.
+	Extras.setup({"kind": "points", "hud_at": Vector2(288, 50), "board_at": Vector2(265, 61)})
 	roster.assign(ORIGINAL_RIDERS)
 	var private_path := "res://private_pack/riders.json"
 	if FileAccess.file_exists(private_path):

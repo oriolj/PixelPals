@@ -22,6 +22,7 @@ const STARS_PER_FIRE := 3
 const PARK_SPEED := 1.5
 const PARTY_DELAY := 1.2
 const AUTO_LADDER_PARKED := 0.8
+const MISSED_SECONDS := 60.0        # contest only: per fire or cat left behind
 
 const TruckModel := preload("res://scripts/level/truck_model.gd")
 
@@ -77,6 +78,12 @@ static func nearest_fire(from: Vector2, fires: Array, reach := HOSE_RANGE) -> in
 
 static func ladder_ok(truck_pos: Vector2, speed: float, tree_pos: Vector2) -> bool:
 	return absf(speed) <= LADDER_MAX_SPEED and truck_pos.distance_to(tree_pos) <= LADDER_RANGE
+
+
+## The contest's result: seconds until parked at home, plus a minute for every
+## fire the crew did not put out and every cat it did not bring down.
+static func contest_seconds(seconds: float, missed: int) -> float:
+	return seconds + missed * MISSED_SECONDS
 
 
 ## The run heads home when everything is done or the clock has run out.

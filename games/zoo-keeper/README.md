@@ -19,6 +19,16 @@ Nobody can lose, and there is no text anywhere.
 - The run ends after every animal has eaten twice (about 5 minutes) or at 7
   minutes, when the keeper rings the bell. Then the party.
 
+## The contest (optional, off by default)
+
+On the join screen the keeper pushes up: a small panel opens, A switches the
+contest (the trophy), down or B closes it. With it on, the whole crew collects
+points: every meal gives 5, plus 1 for each second it came sooner than 30
+seconds after the animal got hungry. A wrong food never takes points away; it
+only takes the two seconds of the joke. Singing scores nothing, and pauses do
+not count. The score shows at the top left, and the party shows the crew's
+five best runs, kept on this computer only.
+
 ## Run it
 
 ```

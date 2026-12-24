@@ -40,6 +40,8 @@ func start(start_screen: String) -> void:
 		Players.set_scripted(d, {})
 	Game.mission_scale = DEMO_SCALE
 	Game.new_mission()
+	if Game.STAGES.has(start_screen) or start_screen == "party":
+		Extras.run_begin()  # demos keep their result in memory only
 	if start_screen != "join":
 		seat_three()
 		if start_screen != "select":
@@ -50,6 +52,7 @@ func start(start_screen: String) -> void:
 			Game.site = "crater"
 		"party":
 			fake_results()
+			Extras.run_end(312)
 	screen = start_screen
 	t = 0.0
 	if use_goto:

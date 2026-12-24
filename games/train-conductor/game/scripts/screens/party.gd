@@ -80,6 +80,7 @@ func step(dt: float) -> void:
 	if time >= STAY_SECONDS or (time >= SKIP_GUARD and Players.just_pressed(Players.Seat.DRIVER, "a")):
 		done = true
 		next_screen = "select"
+		Extras.run_hide()
 		if auto_goto:
 			Game.goto.call_deferred("select")
 
