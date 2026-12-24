@@ -116,10 +116,7 @@ export class Players {
       st.any = s.any ?? (st.a || st.b || st.start || st.back);
       this.now.set(device, st);
     }
-    for (const device of this.joining) {
-      const s = this.now.get(device);
-      if (!s || !(s.a || s.b || s.start)) this.joining.delete(device);
-    }
+    for (const device of this.joining) if (!this.holding(device)) this.joining.delete(device);
     this.tickQuit(dtSeconds);
   }
 
@@ -233,9 +230,14 @@ export class Players {
   joinSeat(device: string, seat: number): boolean {
     if (!device || this.seatOf(device) !== -1 || this.seats[seat] !== '') return false;
     this.seats[seat] = device;
-    const s = this.now.get(device);
-    if (s && (s.a || s.b || s.start)) this.joining.add(device);
+    if (this.holding(device)) this.joining.add(device);
     return true;
+  }
+
+  /** A button is down, counting a pad's Start that is still waiting for Back (lateStart). */
+  private holding(device: string): boolean {
+    const s = this.now.get(device);
+    return !!s && (s.a || s.b || s.start || !!this.startHeld.get(device));
   }
 
   leave(seat: number): void { if (seat in this.seats) this.seats[seat] = ''; }

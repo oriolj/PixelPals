@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Players, type DeviceState } from '../input/players.ts';
 import { Lobby, Session } from '../runtime/lobby.ts';
 import { pickOf, resetPicks, setCast } from '../runtime/picks.ts';
@@ -113,5 +113,41 @@ describe('a run', () => {
     expect(session.paused).toBe(true);
     set('pad:1', { b: true });
     expect(play()).toBe(true);
+  });
+});
+
+/** A real pad's Start arrives late (it waits for Back), so scripted devices cannot cover this. */
+describe('sitting down with Start on a real pad', () => {
+  const START = 9;
+  let buttons: { pressed: boolean; value: number }[];
+  const press = (on: boolean) => { buttons[START] = { pressed: on, value: +on }; };
+
+  beforeEach(() => {
+    buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const pad = { index: 0, id: 'pad', mapping: 'standard', connected: true, buttons, axes: [0, 0, 0, 0] };
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  // held, and a tap shorter than the wait for Back
+  it.each([60, 3])('held %i frames it only takes the seat; the next press starts', (frames) => {
+    join();
+    press(true);
+    expect(join(frames)).toBe(false);
+    expect(players.seats[0]).toBe('pad:0');
+    press(false);
+    expect(join(10)).toBe(false);
+    press(true);
+    expect(join(10)).toBe(true);
+  });
+  it.each([60, 3])('held %i frames mid-run it does not pause; the next press does', (frames) => {
+    session.begin([true, true, true]);
+    play();
+    press(true); play(frames);
+    expect(players.seats[0]).toBe('pad:0');
+    press(false); play(10);
+    expect(session.paused).toBe(false);
+    press(true); play(10);
+    expect(session.paused).toBe(true);
   });
 });
