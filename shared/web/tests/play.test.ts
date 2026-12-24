@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript, no types
-import { isStale, serve } from '../host/play.mjs';
+import { isStale, portOf, serve } from '../host/play.mjs';
 
 let dir: string;
 beforeEach(async () => { dir = await mkdtemp(path.join(tmpdir(), 'play-')); });
@@ -58,4 +58,17 @@ it('knows when a build is stale', async () => {
     expect(await isStale(web, dir), f).toBe(true);
     await at(f, 1000);
   }
+});
+
+it('a game keeps its address between launches, and still starts when it is taken', async () => {
+  const web = path.join(import.meta.dirname, '../../../games');
+  const { readdir } = await import('node:fs/promises');
+  const slugs = await readdir(web), ports = slugs.map((s) => portOf(s));
+  expect(new Set(ports).size).toBe(slugs.length);
+  const port = portOf('no-such-game');
+  const a = await serve(dir, () => {}, () => {}, port), b = await serve(dir, () => {}, () => {}, port);
+  try {
+    expect(a.origin).toBe(`http://127.0.0.1:${port}`);
+    expect(b.origin).not.toBe(a.origin);
+  } finally { a.server.close(); b.server.close(); }
 });

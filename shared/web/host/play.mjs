@@ -121,8 +121,15 @@ async function resolveFile(dir, pathname) {
   }
 }
 
-/** Serve dir on 127.0.0.1 (random port). Same-origin POST /__quit and /__alive call onQuit and onAlive. */
-export async function serve(dir, onQuit, onAlive = () => {}) {
+/** The same port for a game every time: the browser keeps localStorage (results, switches) per address. */
+export function portOf(slug) {
+  let hash = 2166136261;
+  for (const ch of slug) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return 21000 + (hash % 10000); // below the range the system hands out by itself
+}
+
+/** Serve dir on 127.0.0.1 (on `port`, or any other when it is taken or 0). Same-origin POST /__quit and /__alive call onQuit and onAlive. */
+export async function serve(dir, onQuit, onAlive = () => {}, port = 0) {
   let origin = '';
   const server = http.createServer(async (req, res) => {
     const end = (code) => { res.writeHead(code).end(); };
@@ -145,7 +152,12 @@ export async function serve(dir, onQuit, onAlive = () => {}) {
     if (req.method === 'HEAD') return res.end();
     createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
-  await new Promise((resolve, reject) => { server.once('error', reject).listen(0, '127.0.0.1', resolve); });
+  const listen = (on) => new Promise((resolve, reject) => { server.once('error', reject).listen(on, '127.0.0.1', () => { server.off('error', reject); resolve(); }); });
+  await listen(port).catch((e) => {
+    if (!port) throw e;
+    say(`port ${port} is taken: results and switches of other sessions will be missing in this one`);
+    return listen(0);
+  });
   origin = `http://127.0.0.1:${server.address().port}`;
   return { server, origin };
 }
@@ -229,7 +241,7 @@ async function main() {
     clearTimeout(watchdog);
     watchdog = setTimeout(() => quit(why, 1), ms);
   };
-  const { origin } = await serve(path.join(web, 'dist'), () => quit('the game asked'), () => watch(SILENT_MS, 'the game stopped answering'));
+  const { origin } = await serve(path.join(web, 'dist'), () => quit('the game asked'), () => watch(SILENT_MS, 'the game stopped answering'), portOf(slug));
   if (quitting) return;
 
   const url = `${origin}/${query ? `?${query.replace(/^\?/, '')}` : ''}`;
