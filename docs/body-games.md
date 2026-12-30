@@ -191,7 +191,8 @@ What the first real player taught us (2026-12-30: "no glasses, no beard", then "
 - **How to judge a likeness**: play the real page on recorded frames, and give the picture next to the screenshot to somebody who has
   not seen the work, with a pass mark and the question "would friends pick this one out of a dozen?". The first round failed with
   7 of 10 and a list that was right on all points: frames too thick and too small, brows too thin, beard too light, neck bare. The
-  drawing was as much to blame as the reading. Such recordings live outside the repo and are deleted afterwards.
+  drawing was as much to blame as the reading. The next two, each by somebody new, passed with 8 of 10. Still on their lists:
+  a rounder, thicker beard, stubble that shows from afar, a longer head, brows closer together, a softer collar. Such recordings live outside the repo and are deleted afterwards.
 
 - **Whoever cannot be read must not keep the others waiting**: always picking the player with the fewest answers did exactly that, for ever.
 - LiteRT's loader calls `importScripts`, which a module worker refuses: `look/models.ts` has the way round it.
