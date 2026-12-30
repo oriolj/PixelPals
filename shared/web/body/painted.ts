@@ -19,7 +19,7 @@ export const JAW = `#include <begin_vertex>
   transformed.y -= jaw * .13 * smoothstep(.42, .85, -position.y) * smoothstep(.0, .5, position.z);`;
 
 /** `spot`: the head's surface at x, y seen from the front, in head radii. */
-export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors: FaceColors, more: { grownup: boolean; plain?: boolean; beard?: boolean; mouthY: number; eyeX: number }): PaintedFace {
+export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors: FaceColors, more: { /** 0 a small child .. 1 a grown-up. */ grown: number; plain?: boolean; beard?: boolean; mouthY: number; eyeX: number }): PaintedFace {
   const nu = 34, nv = 40, wide = 0.62, low = more.mouthY - 0.4, high = 0.62, spots: number[] = [], flat: number[] = [], index: number[] = [];
   for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) {
     const x = lerp(-wide, wide, j / nu), y = lerp(low, high, i / nv), at = spot(x, y);
@@ -39,8 +39,8 @@ export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors:
     jaw, crazy: { value: 0 }, time: { value: 0 }, lids: { value: new THREE.Vector2() }, mouth: { value: new THREE.Vector3(0, 0.3, 0) }, gaze: { value: new THREE.Vector2() },
     eyeColor: { value: colors.eye }, lipColor: { value: colors.lips }, browColor: { value: colors.brow }, cheekColor: { value: colors.cheeks },
     // where: eye x, mouth y, brow thickness (0: only eyes), cheeks
-    where: { value: new THREE.Vector4(more.eyeX, more.mouthY, more.plain ? 0 : more.grownup ? 0.052 : 0.034, more.plain || more.beard ? 0 : 1) },
-    eyeSize: { value: more.grownup ? new THREE.Vector2(0.125, 0.172) : new THREE.Vector2(0.142, 0.192) },
+    where: { value: new THREE.Vector4(more.eyeX, more.mouthY, more.plain ? 0 : 0.034 + 0.018 * more.grown, more.plain || more.beard ? 0 : 1) },
+    eyeSize: { value: new THREE.Vector2(0.142 - 0.017 * more.grown, 0.192 - 0.02 * more.grown) },
   };
   const material = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.5 });
   material.customProgramCacheKey = () => 'painted face';

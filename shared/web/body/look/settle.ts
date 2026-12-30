@@ -1,6 +1,6 @@
 /** Several answers about one player made into one. Pure. */
 import type { Look } from '../look.ts';
-import { shapeOf, topOf, type Answer, type Leaning } from './decide.ts';
+import { ageOf, shapeOf, topOf, type Answer, type Leaning } from './decide.ts';
 import { labOf } from './colour.ts';
 import { median } from './measure.ts';
 
@@ -24,7 +24,7 @@ function most<T>(values: T[]): [T, number] {
 function average(all: Leaning[]): Leaning {
   const mean = (of: (l: Leaning) => number) => all.reduce((sum, l) => sum + of(l), 0) / all.length;
   const each = <K extends string>(of: (l: Leaning) => Record<K, number>) => Object.fromEntries(Object.keys(of(all[0])).map((k) => [k, mean((l) => of(l)[k as K])])) as Record<K, number>;
-  return { tops: each((l) => l.tops), beard: each((l) => l.beard), neck: each((l) => l.neck), wrapped: mean((l) => l.wrapped) };
+  return { tops: each((l) => l.tops), beard: each((l) => l.beard), neck: each((l) => l.neck), wrapped: mean((l) => l.wrapped), years: Math.exp(mean((l) => Math.log(l.years))) };
 }
 
 export function settle(answers: readonly Answer[]): Partial<Look> {
@@ -38,7 +38,7 @@ export function settle(answers: readonly Answer[]): Partial<Look> {
     if (value === plain || times * 2 > answers.length) out[key] = value === 'yes' ? most(given(key).filter((v) => v !== plain))[0] : value;
     else if (values.includes(plain as never)) out[key] = plain;
   }
-  for (const key of ['hairStyle', 'frames', 'sleeves', 'trousers', 'child'] as const) {
+  for (const key of ['hairStyle', 'frames', 'sleeves', 'trousers', 'age'] as const) {
     const values = given(key);
     if (values.length) out[key] = most(values)[0];
   }
@@ -48,6 +48,7 @@ export function settle(answers: readonly Answer[]): Partial<Look> {
     const lean = average(leaning);
     Object.assign(out, topOf(lean, out.sleeves as Look['sleeves'], out.over as Look['over']));
     if (out.beard && out.beard !== 'none') out.beard = shapeOf(lean.beard);
+    out.age = ageOf(lean.years);
   }
   const open = (a: Partial<Look>) => (a.over ?? 'none') !== 'none', alike = answers.filter((a) => open(a) === open(out));
   for (const key of COLOURS) {

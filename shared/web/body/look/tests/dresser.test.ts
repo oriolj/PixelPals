@@ -87,8 +87,8 @@ it('without models nobody is asked twice', async () => {
 });
 
 it('a child has no beard, and what is not known stays plain', () => {
-  const look = dress([{ child: true, beard: 'beard', hat: 'cap' }, { child: true, beard: 'beard', hat: 'cap' }]);
-  expect(look).toMatchObject({ child: true, beard: 'none', hat: 'cap', shoes: PLAIN.shoes });
+  const look = dress([{ age: 'little', beard: 'beard', hat: 'cap' }, { age: 'little', beard: 'beard', hat: 'cap' }]);
+  expect(look).toMatchObject({ age: 'little', beard: 'none', hat: 'cap', shoes: PLAIN.shoes });
 });
 
 it('waits for a hand to leave the face, but not for ever', async () => {

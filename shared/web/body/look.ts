@@ -33,19 +33,24 @@ export interface Look {
   shoes: string;
   /** How wide the body is for its height: 0.85 slim, 1 usual, 1.25 broad. Kept mild on purpose: a likeness, not a joke. */
   build: number;
-  /** A child: bigger head for the body. (Leg length is not here: the puppet measures it all the time.) */
-  child: boolean;
+  /** Younger: a bigger, rounder head for the body, bigger eyes. (Leg length is not here: the puppet measures it all the time.) */
+  age: Age;
 }
+
+/** Up to 6, 7 to 12, 13 to 17, older. Narrower ones cannot be told apart in a face: see docs/body-games.md. */
+export const AGES = ['little', 'kid', 'teen', 'adult'] as const;
+export type Age = (typeof AGES)[number];
+export const isChild = (age?: Age) => age === 'little' || age === 'kid';
 
 export const PLAIN: Look = {
   skin: '#e8b48c', hair: '#5a3a26', hairStyle: 'short', hat: 'none', hatColor: '#d9483b', glasses: false, frames: 'round',
-  beard: 'none', beardColor: '#5a3a26', top: '#3fa7ff', topStyle: 'tee', over: 'none', overColor: '#34457a', neck: 'none', neckColor: '#7d828a', sleeves: 'short', skirt: false, bottom: '#34406b', trousers: 'long', shoes: '#f2f2f2', build: 1, child: false,
+  beard: 'none', beardColor: '#5a3a26', top: '#3fa7ff', topStyle: 'tee', over: 'none', overColor: '#34457a', neck: 'none', neckColor: '#7d828a', sleeves: 'short', skirt: false, bottom: '#34406b', trousers: 'long', shoes: '#f2f2f2', build: 1, age: 'adult',
 };
 
 /** Somebody to be while the camera has not looked yet, and for keyboard players, bots and tests. */
 export function randomLook(rng: () => number): Look {
   const pick = <T,>(...from: T[]): T => from[Math.floor(rng() * from.length)];
-  const grownup = rng() < 0.4, hair = pick('#2a1c16', '#5a3a26', '#8a5a33', '#d9a94e', '#b5532a', '#9b9ba3');
+  const age = pick(...AGES), grownup = age === 'adult', hair = pick('#2a1c16', '#5a3a26', '#8a5a33', '#d9a94e', '#b5532a', '#9b9ba3');
   return {
     skin: pick('#f6d3b8', '#eab891', '#d29a6c', '#a86f47', '#7b4b2e', '#54331f'),
     hair, beardColor: hair, hairStyle: grownup ? pick('short', 'long', 'curly', 'sides', 'none') : pick('short', 'short', 'long', 'curly'),
@@ -55,6 +60,6 @@ export function randomLook(rng: () => number): Look {
     top: pick('#ef6a5a', '#3f8fe0', '#f4c542', '#5bb97c', '#a06cd5', '#f5f1e8', '#f08fb4'), sleeves: pick('short', 'long', 'up'),
     over: pick('none', 'none', 'none', 'none', 'jacket', 'hoodie'), overColor: pick('#34457a', '#4a4a55', '#d9483b', '#2f6b45', '#7d828a'),
     skirt: rng() < 0.2, bottom: pick('#34406b', '#4a4a55', '#8b6b4a', '#c95d7b', '#2f6f73'), trousers: pick('long', 'short'),
-    shoes: pick('#f2f2f2', '#e0483e', '#33353f', '#2f9e8f'), build: 0.9 + rng() * 0.3, child: !grownup,
+    shoes: pick('#f2f2f2', '#e0483e', '#33353f', '#2f9e8f'), build: 0.9 + rng() * 0.3, age,
   };
 }

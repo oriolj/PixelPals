@@ -18,7 +18,7 @@ it('a draw takes nothing on', () => expect(all({ glasses: true }, { glasses: fal
 it('a cap and a beanie do not add up to a hat', () => expect(all({ hat: 'cap' }, { hat: 'beanie' })).toEqual({}));
 
 it('everything else goes to the most frequent answer', () => {
-  expect(all({ sleeves: 'long', child: true }, { sleeves: 'short' }, { sleeves: 'long' })).toEqual({ sleeves: 'long', child: true });
+  expect(all({ sleeves: 'long', age: 'kid' }, { sleeves: 'short' }, { sleeves: 'long' })).toEqual({ sleeves: 'long', age: 'kid' });
 });
 
 it('one odd colour does not count, and colours are never mixed', () => {

@@ -7,7 +7,7 @@ import { decide } from '../decide.ts';
 import { canLook } from '../find.ts';
 import { measure, PART, SIDE, type Measures, type Patch } from '../measure.ts';
 import { settle } from '../settle.ts';
-import { WORDS, type Kinds, type Part, type Word } from '../words.ts';
+import { KINDS, WORDS, type Kinds, type Part, type Word } from '../words.ts';
 
 const NOTHING = Object.fromEntries(['whole', 'head', 'eyes', 'mouth', 'neck', 'bust'].map((p) => [p, new Float32Array(512)])) as Record<Part, Float32Array>;
 const W = 1280, H = 720, body = scriptedBody({}, 0, 3);
@@ -105,12 +105,15 @@ it('nothing seen is null, not a guess', () => {
   for (const key of ['skin', 'hair', 'hatColor', 'top', 'bottom', 'shoes', 'build'] as const) expect(look).not.toHaveProperty(key);
 });
 
+/** A face of this many years, as the words lean. */
+const aged = (year: 5 | 8 | 14 | 40) => ({ ...seen().kinds, age: { ...(Object.fromEntries(Object.keys(KINDS.age.like).map((k) => [k, 0])) as Kinds['age']), [`y${year}`]: 1 } });
+
 /** The drawn person, with words that say so. */
 const say = (words: Partial<Record<Word, number>>, more: Partial<Measures> = {}): Measures =>
-  ({ ...seen(), words: { ...(Object.fromEntries(Object.keys(WORDS).map((w) => [w, -4])) as Record<Word, number>), ...words }, ...more });
+  ({ ...seen(), kinds: aged(40), words: { ...(Object.fromEntries(Object.keys(WORDS).map((w) => [w, -4])) as Record<Word, number>), ...words }, ...more });
 
 it('a clear hat, glasses, beard and skirt are worn; of the faint ones only the glasses', () => {
-  expect(decide(say({}))).toMatchObject({ hat: 'none', glasses: false, beard: 'none', skirt: false, child: false });
+  expect(decide(say({}))).toMatchObject({ hat: 'none', glasses: false, beard: 'none', skirt: false, age: 'adult' });
   expect(decide(say({ glasses: 4, beard: 4, skirt: 4 }))).toMatchObject({ glasses: true, beard: expect.stringMatching(/goatee|beard|moustache/), skirt: true });
   const faint = decide(say({ glasses: 1.4, beard: 1, skirt: 1.7 }));
   expect(faint.glasses).toBe(true);
@@ -120,18 +123,18 @@ it('a clear hat, glasses, beard and skirt are worn; of the faint ones only the g
 });
 
 it('a bald head has its beard\'s colour round the sides; a high forehead, a baby and a hat are not bald', () => {
-  const kinds = (bald: number): Kinds => ({ ...seen().kinds, hairline: { bald, sides: 0, hair: 1 - bald, hat: 0 }, beardShape: { goatee: 0.5, beard: 0.2, moustache: 0.3 }, beardColor: { black: 0, brown: 1, blond: 0, red: 0, grey: 0 } });
+  const kinds = (bald: number): Kinds => ({ ...aged(40), hairline: { bald, sides: 0, hair: 1 - bald, hat: 0 }, beardShape: { goatee: 0.5, beard: 0.2, moustache: 0.3 }, beardColor: { black: 0, brown: 1, blond: 0, red: 0, grey: 0 } });
   const bald = decide(say({ beard: 4 }, { kinds: kinds(0.98), hair: [67, 0, 5], beard: [17, 2, 4] }));
   expect(bald).toMatchObject({ hairStyle: 'sides', beard: 'goatee', beardColor: '#2e2019', hair: '#2e2019' });
   expect(decide(say({}, { kinds: kinds(0.98), hair: [67, 0, 5] }))).not.toHaveProperty('hair'); // it is the ceiling that was measured
   expect(decide(say({}, { kinds: kinds(0.9) })).hairStyle).not.toBe('sides');
-  expect(decide(say({ child: 5, childFace: 5 }, { kinds: kinds(0.98) })).hairStyle).not.toBe('sides');
+  expect(decide(say({}, { kinds: { ...kinds(0.98), age: aged(5).age } })).hairStyle).not.toBe('sides');
 });
 
 it('the kind of top and the neck are what all looks together say, not one vote each', () => {
-  const lean = (halfzip: number, hoodie: number, tee: number, wrapped = 0, moustache = 0.4) => ({ leaning: { tops: { halfzip, hoodie, tee, sweater: 0, zip: 0, shirt: 0 }, neck: { buff: 0, scarf: 0 }, beard: { goatee: 0.4, beard: 0.2, moustache }, wrapped } });
-  expect(settle([lean(0.23, 0.27, 0.16, 1.1), lean(0.23, 0.27, 0.16, 1.7), lean(0.42, 0.21, 0.1, 1.7)])).toEqual({ topStyle: 'halfzip', neck: 'buff' });
-  expect(settle([{ ...lean(0, 0, 1), sleeves: 'long' }])).toEqual({ topStyle: 'sweater', neck: 'none', sleeves: 'long' });
+  const lean = (halfzip: number, hoodie: number, tee: number, wrapped = 0, moustache = 0.4) => ({ leaning: { tops: { halfzip, hoodie, tee, sweater: 0, zip: 0, shirt: 0 }, years: 40, neck: { buff: 0, scarf: 0 }, beard: { goatee: 0.4, beard: 0.2, moustache }, wrapped } });
+  expect(settle([lean(0.23, 0.27, 0.16, 1.1), lean(0.23, 0.27, 0.16, 1.7), lean(0.42, 0.21, 0.1, 1.7)])).toMatchObject({ topStyle: 'halfzip', neck: 'buff' });
+  expect(settle([{ ...lean(0, 0, 1), sleeves: 'long' }])).toMatchObject({ topStyle: 'sweater', neck: 'none', sleeves: 'long' });
   expect(settle([{ ...lean(0.6, 0.2, 0.1), sleeves: 'short' }]).topStyle).toBe('tee');
   expect(settle([{ ...lean(0, 0, 1), beard: 'moustache' }, { ...lean(0, 0, 1), beard: 'goatee' }]).beard).toBe('goatee');
   expect(settle([{ ...lean(0, 0, 1, 0, 0.9), beard: 'moustache' }]).beard).toBe('moustache');
@@ -155,7 +158,12 @@ it('hair is not guessed when the top of the head is outside the picture', () => 
   expect(decide(say({ beard: 4 }, { crown: false, kinds: { ...kinds, hairline: { bald: 0.95, sides: 0, hair: 0.05, hat: 0 } } })).hairStyle).toBe('sides');
 });
 
-it('a child never gets a beard', () => expect(decide(say({ child: 5, childFace: 5, beard: 9 }))).toMatchObject({ child: true, beard: 'none' }));
+it('four ages, a child never gets a beard, and one odd look does not make somebody older', () => {
+  const at = (year: 5 | 8 | 14 | 40) => decide(say({ beard: 9 }, { kinds: aged(year) }));
+  expect(([5, 8, 14, 40] as const).map((y) => at(y).age)).toEqual(['little', 'kid', 'teen', 'adult']);
+  for (const y of [5, 8] as const) expect(at(y).beard).toBe('none');
+  expect(settle([at(5), at(5), at(8), at(5), at(5)]).age).toBe('little');
+});
 
 it('the words decide on dark or light skin more than the light on the face does', () => {
   const step = (m: Measures) => SKIN.findIndex((p) => p.hex === decide(m).skin);

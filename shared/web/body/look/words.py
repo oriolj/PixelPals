@@ -23,12 +23,10 @@ WORDS = {  # name: (which patch, like this, not like this)
     "glasses": ("eyes", ["eyeglasses", "glasses with a black frame", "a close-up of eyes behind glasses", "spectacles on a nose"], ["bare eyes", "a close-up of eyes", "a close-up of a nose and eyes", "eyebrows"]),
     "beard": ("mouth", ["a man with a beard", "a bearded man", "a man with a full beard", "a face with a beard"], ["a clean-shaven man", "a woman", "a child", "a face without a beard", "a smooth face"]),
     "man": ("head", ["a man", "the face of a man"], ["a woman", "the face of a woman", "a child", "the face of a child"]),
-    "childFace": ("head", ["the face of a child", "the face of a little boy", "the face of a little girl", "a toddler's face"], ["the face of an adult", "the face of a man", "the face of a woman", "a teenager's face"]),
     "longHair": ("head", ["a person with long hair", "a woman with long hair", "a girl with long hair", "shoulder-length hair", "a ponytail"], ["a person with short hair", "a man with short hair", "a boy with short hair", "a bald man"]),
     "darkSkin": ("head", DARK, LIGHT),
     "darkBust": ("bust", DARK, LIGHT),
     **{f"{colour}Hair": ("head", hair(colour), [t for c in HAIRS if c != colour for t in hair(c)]) for colour in HAIRS},
-    "child": ("whole", ["a photo of a child", "a photo of a little boy", "a photo of a little girl", "a toddler", "a five year old child"], ["a photo of an adult", "a photo of a man", "a photo of a woman", "a teenager", "a grown-up"]),
     "skirt": ("whole", ["a person wearing a skirt", "a person wearing a dress", "a girl in a dress", "a woman in a skirt"], ["a person wearing trousers", "a person wearing shorts", "a person wearing jeans", "a man in shorts"]),
     "wrapped": ("neck", ["a neck gaiter", "a neck warmer", "a bandana round the neck", "a snood"], ["a bare neck", "a throat", "a collar", "a t-shirt neckline"]),
     "open": ("bust", ["an open jacket over a t-shirt", "a person wearing an unzipped jacket with a t-shirt under it", "an open hoodie over a t-shirt", "an unbuttoned coat over a shirt"],
@@ -38,7 +36,9 @@ WORDS = {  # name: (which patch, like this, not like this)
 }
 
 # One of several: the kinds compete with each other, and the opposite of all of them is in the list too. name: (patch, {kind: words})
+AGES = [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 21, 25, 30, 40, 50, 60, 70]
 KINDS = {
+    "age": ("head", {f"y{a}": [f"the face of a {a} year old person"] for a in AGES}),
     "hairline": ("head", {"bald": ["a bald man", "a bald shiny head", "a shaved head"], "sides": ["a bald man with short hair on the sides", "a man with male pattern baldness", "a balding man with a bald top"],
                           "hair": ["a person with a full head of hair", "a person with short hair", "a person with long hair"], "hat": ["a person wearing a hat", "a person wearing a cap"]}),
     "beardShape": ("mouth", {"goatee": ["a man with a goatee", "a goatee and moustache", "a circle beard round the mouth"], "beard": ["a man with a full beard", "a bushy beard on the cheeks", "a long beard"],

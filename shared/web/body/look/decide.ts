@@ -4,7 +4,7 @@
  *
  * Never said: curly hair. We could not tell it apart well enough.
  */
-import type { Look } from '../look.ts';
+import { isChild, type Age, type Look } from '../look.ts';
 import { HAIR, nearest, SKIN, type Lab } from './colour.ts';
 import type { Measures } from './measure.ts';
 import { HAIR_RULES, RULES, type Rule, type Seen } from './rules.ts';
@@ -16,9 +16,13 @@ const colour = ([lightness, redness, yellowness]: Lab) => ({ lightness, redness,
 
 type Shape = Exclude<Look['beard'], 'none'>;
 /** How much a look leans to each kind of top and of beard, and to something round the neck. */
-export interface Leaning { tops: Record<Look['topStyle'], number>; beard: Record<Shape, number>; neck: Record<'buff' | 'scarf', number>; wrapped: number; /** A jacket worn open. */ open?: number }
+export interface Leaning { tops: Record<Look['topStyle'], number>; beard: Record<Shape, number>; neck: Record<'buff' | 'scarf', number>; wrapped: number; /** How old the face looks. */ years: number; /** A jacket worn open. */ open?: number }
 /** What one look at somebody found. `leaning`: too faint to decide in one look, so settle.ts averages it over all. */
 export type Answer = Partial<Look> & { leaning?: Leaning };
+
+/** The years the words lean to, in the middle. They are not real years, hence the odd limits in `ageOf`: a ten-year-old reads as nine or so. */
+const yearsOf = (ages: Record<string, number>) => Math.exp(Object.entries(ages).reduce((s, [year, sure]) => s + sure * Math.log(+year.slice(1)), 0));
+export const ageOf = (years: number): Age => (years < 7 ? 'little' : years < 10 ? 'kid' : years < 15 ? 'teen' : 'adult');
 
 /** A moustache alone is rare: only when it is clearer than both beards together. */
 export const shapeOf = ({ goatee, beard, moustache }: Record<Shape, number>): Shape => (moustache > goatee + beard ? 'moustache' : goatee > beard ? 'goatee' : 'beard');
@@ -45,7 +49,7 @@ export function topOf({ tops, neck, wrapped }: Leaning, sleeves?: Look['sleeves'
 
 const PUSHED = -0.8; // by the words alone, less than this has short sleeves
 /** The usual trunk width, in shoulder-to-hip lengths: a small child's is rounder. */
-const TRUNK = { child: 0.93, adult: 0.74 };
+const TRUNK: Record<Age, number> = { little: 0.93, kid: 0.86, teen: 0.77, adult: 0.74 };
 export function decide(m: Measures): Answer {
   // An arm or a leg that was not seen is as likely bare as covered.
   const numbers: Numbers = { ...m.words, onHead: m.onHead, onEyes: m.onEyes, hairLow: m.hairLow, forearms: m.forearms ?? 0.5, shins: m.shins ?? 0.5 };
@@ -55,8 +59,8 @@ export function decide(m: Measures): Answer {
   };
   const look: Answer = {};
 
-  const child = says('child', 0, 0)!;
-  look.child = child;
+  const years = yearsOf(m.kinds.age), age = ageOf(years), child = isChild(age);
+  look.age = age;
 
   const hat = says('hat', 0.5, -1);
   if (hat === false) look.hat = 'none';
@@ -98,7 +102,7 @@ export function decide(m: Measures): Answer {
   if (two) look.over = open ? 'jacket' : 'none';
   if (two && open) Object.assign(look, { top: two.inner.hex, overColor: two.outer.hex, sleeves: look.sleeves ?? 'long' });
   else if (m.top) look.top = m.top.hex;
-  look.leaning = { tops: m.kinds.topStyle, beard: m.kinds.beardShape, neck: m.kinds.neck, wrapped: m.words.wrapped, ...(two && { open: opened }) };
+  look.leaning = { tops: m.kinds.topStyle, beard: m.kinds.beardShape, neck: m.kinds.neck, wrapped: m.words.wrapped, years, ...(two && { open: opened }) };
   Object.assign(look, topOf(look.leaning, look.sleeves, look.over));
 
   const skirt = m.legs ? says('skirt', 1, 0) : null;
@@ -109,7 +113,7 @@ export function decide(m: Measures): Answer {
   if (m.shoes) look.shoes = m.shoes.hex;
 
   // Arms beside the body, a coat or a skirt widen a trunk, so only a part of the difference counts.
-  if (m.trunk) look.build = Math.round(Math.max(0.85, Math.min(1.25, 1 + (m.trunk / (child ? TRUNK.child : TRUNK.adult) - 1) * 0.35)) * 100) / 100;
+  if (m.trunk) look.build = Math.round(Math.max(0.85, Math.min(1.25, 1 + (m.trunk / TRUNK[age] - 1) * 0.35)) * 100) / 100;
   return look;
 }
 

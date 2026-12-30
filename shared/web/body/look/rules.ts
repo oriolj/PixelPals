@@ -17,7 +17,6 @@ export const RULES = {
   skirt: { bias: -0.88, skirt: 0.809 },
   /** Only where the pixels show two cloths (layers in measure.ts). Set by hand on 285 pictures, not fitted. */
   open: { bias: 1.28, open: 1, uneven: -5 },
-  child: { bias: -1.92, child: 0.827, childFace: 0.915 },
   longHair: { bias: -0.49, longHair: 0.898, hairLow: 2.836 },
   longSleeves: { bias: -1.96, sleeves: 0.768, forearms: 3.526 },
   longTrousers: { bias: -1.42, trousers: 0.735, shins: 3.422 },

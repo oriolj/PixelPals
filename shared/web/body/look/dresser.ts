@@ -6,7 +6,7 @@
  *   dresser.update(now, tracker.bodies, tracker.video)      every tick, seconds
  */
 import { SURE, type Body } from '../contract.ts';
-import { PLAIN, type Look } from '../look.ts';
+import { isChild, PLAIN, type Look } from '../look.ts';
 import type { Answer } from './decide.ts';
 import { LookFinder, settle } from './find.ts';
 
@@ -125,6 +125,6 @@ function covered({ nose, leftShoulder: a, rightShoulder: b, leftHand, rightHand 
 /** All answers together over a plain person: what nobody was sure of stays plain. */
 export function dress(answers: Answer[]): Look {
   const look = { ...PLAIN, ...settle(answers) };
-  if (look.child) look.beard = 'none';
+  if (isChild(look.age)) look.beard = 'none';
   return look;
 }

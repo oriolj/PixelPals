@@ -11,7 +11,7 @@ import type { JointName } from './contract.ts';
 import type { Face } from './face.ts';
 import { Spring, type Head } from './head.ts';
 import { Limbs, type Sleeve } from './limb.ts';
-import type { Look } from './look.ts';
+import type { Age, Look } from './look.ts';
 import { JAW, paintFace, type PaintedFace } from './painted.ts';
 import { LANE_COLORS } from './picture.ts';
 import type { Point } from './puppet.ts';
@@ -132,20 +132,22 @@ function skull(x: number, y: number, z: number): [number, number, number] {
 }
 /** A grown-up's head is a child's that got longer: narrower, with more chin. Bends a finished mesh, or one point. */
 const grownX = (y: number) => 0.875 - 0.075 * smoothstep(-y, 0.1, 0.9), grownY = (y: number) => (y < 0 ? y - 0.2 * Math.min(1.1, -y) ** 1.5 : y * 1.03);
-function grow(g: THREE.BufferGeometry) {
+/** How far a head is on its way from a small child's (0) to a grown-up's (1), and its size. */
+const GROWN: Record<Age, number> = { little: 0, kid: 0.35, teen: 0.75, adult: 1 }, HEAD_SIZE: Record<Age, number> = { little: 0.64, kid: 0.61, teen: 0.57, adult: 0.55 };
+function grow(g: THREE.BufferGeometry, by: number) {
   const { position: p, normal: n } = g.attributes;
   for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), wide = grownX(y), tall = y < 0 ? 1 + 0.3 * Math.sqrt(Math.min(1.1, -y)) : 1.03;
-    p.setXYZ(i, p.getX(i) * wide, grownY(y), p.getZ(i));
+    const y = p.getY(i), wide = lerp(1, grownX(y), by), tall = lerp(1, y < 0 ? 1 + 0.3 * Math.sqrt(Math.min(1.1, -y)) : 1.03, by);
+    p.setXYZ(i, p.getX(i) * wide, lerp(y, grownY(y), by), p.getZ(i));
     a.set(n.getX(i) / wide, n.getY(i) / tall, n.getZ(i)).normalize();
     n.setXYZ(i, a.x, a.y, a.z);
   }
 }
 /** The head's surface at x, y as seen from the front. */
-const faceSpot = (grownup: boolean) => (x: number, y: number) => {
+const faceSpot = (by: number) => (x: number, y: number) => {
   let h = y; // before it was made a grown-up's
-  if (grownup) for (let i = 0; i < 8; i++) h -= (grownY(h) - y) / 1.15;
-  const sy = Math.max(-0.99, h < 0 ? h / 0.93 : h), jaw = 0.12 * Math.exp(-(((sy + 0.62) / 0.3) ** 2)), sx = x / (grownup ? grownX(h) : 1) / (0.98 + jaw);
+  if (by) for (let i = 0; i < 8; i++) h -= (lerp(h, grownY(h), by) - y) / 1.15;
+  const sy = Math.max(-0.99, h < 0 ? h / 0.93 : h), jaw = 0.12 * Math.exp(-(((sy + 0.62) / 0.3) ** 2)), sx = x / lerp(1, grownX(h), by) / (0.98 + jaw);
   return new THREE.Vector3(x, y, Math.sqrt(Math.max(0.01, 1 - sx * sx - sy * sy)) * (0.95 + jaw * 0.5));
 };
 /**
@@ -299,7 +301,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
     head.add(bake(all, body));
     R = 0.58; lift = 0;
     const dark = mix(seat, '#1a1626', 0.82);
-    face = paintFace(faceSpot(false), { eye: dark, lips: dark, brow: dark, cheeks: dark }, { grownup: false, plain: true, mouthY: -0.45, eyeX: 0.35 });
+    face = paintFace(faceSpot(0), { eye: dark, lips: dark, brow: dark, cheeks: dark }, { grown: 0, plain: true, mouthY: -0.45, eyeX: 0.35 });
     head.add(face.mesh);
     finish();
   }
@@ -372,13 +374,13 @@ export function createAvatar(look: Look, seat: string): Avatar {
       drawFoot(s, foot, matt);
     }
     drawTrunk(l, matt, wide, thigh);
-    const shade = mix(l.skin, '#5a1a10', 0.3), throat = new THREE.Group(), neckWide = l.child ? 0.112 : 0.135;
+    const shade = mix(l.skin, '#5a1a10', 0.3), throat = new THREE.Group(), neckWide = lerp(0.112, 0.135, GROWN[l.age]);
     mesh(sheet(20, 8, (u, v) => { const t = u * 2 * Math.PI, r = neckWide + 0.03 * (1 - v) ** 3; return [Math.sin(t) * r, v - 0.5, Math.cos(t) * r]; }, (_, v) => new THREE.Color().lerpColors(skin, shade, smoothstep(v, 0.35, 0.8))), paint('#ffffff', SKIN), throat);
     neck = bake(throat, soft('#ffffff', { vertexColors: true })); // the chin keeps the sun off it
     object.add(neck);
     if (l.neck !== 'none') drawNeckwear(l, matt);
-    R = l.child ? 0.63 : 0.55;
-    lift = (l.child ? -0.01 : 0.055) + (l.neck !== 'none' ? 0.05 : l.over === 'jacket' || /zip|shirt/.test(l.topStyle) ? 0.03 : 0);
+    R = HEAD_SIZE[l.age];
+    lift = lerp(-0.01, 0.055, GROWN[l.age]) + (l.neck !== 'none' ? 0.05 : l.over === 'jacket' || /zip|shirt/.test(l.topStyle) ? 0.03 : 0);
     drawHead(l);
     finish();
   }
@@ -572,11 +574,11 @@ export function createAvatar(look: Look, seat: string): Avatar {
       mesh(ball(12), skin, all, s * 0.97, -0.1, -0.02, 0.14, 0.2, 0.12);
       mesh(ball(10), blush, all, s * 0.99, -0.1, 0.05, 0.07, 0.11, 0.06);
     }
-    const mouthY = l.child ? -0.45 : grownY(-0.45);
-    face = paintFace(faceSpot(!l.child), {
+    const by = GROWN[l.age], mouthY = lerp(-0.45, grownY(-0.45), by);
+    face = paintFace(faceSpot(by), {
       eye: new THREE.Color('#231a1f'), lips: mix(l.skin, '#7a1420', dark ? 0.6 : 0.72).lerp(dummyColor.set('#ff8a80'), dark ? 0.32 : 0),
       brow: Math.abs(lightness(browColor) - lightness(l.skin)) < 0.14 ? mix(browColor, '#000000', 0.7) : browColor, cheeks: mix(l.skin, dark ? '#d0402c' : '#ff5a50', dark ? 0.5 : 0.75),
-    }, { grownup: !l.child, beard: l.beard === 'beard', mouthY, eyeX: l.child ? 0.35 : 0.35 * grownX(0) });
+    }, { grown: by, beard: l.beard === 'beard', mouthY, eyeX: 0.35 * lerp(1, grownX(0), by) });
     head.add(face.mesh);
 
     // Heights of the hair's edge: over the forehead, round the ear, down to the nape.
@@ -666,7 +668,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
           { puff: (u, v) => 0.06 * Math.sin(v * Math.PI) * (1 - smoothstep(u, 0, 0.25)) + hairs(u, v), from: -0.25, to: 0.25 }), beard, all);
       }
       // The moustache: one piece, fullest beside the nose, thin at its ends.
-      const joined = l.beard !== 'moustache', long = joined ? 0.4 : 0.36, on = faceSpot(false);
+      const joined = l.beard !== 'moustache', long = joined ? 0.4 : 0.36, on = faceSpot(0);
       mesh(sheet(40, 10, (u, v) => {
         const t = u * 2 - 1, turn = v * 2 * Math.PI, thick = 0.004 + 0.085 * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)) * (1 - 0.3 * Math.exp(-((t / 0.13) ** 2))), at = on(t * long, -0.31 - 0.13 * Math.abs(t) ** 1.7);
         return [at.x + t * Math.cos(turn) * -0.02, at.y - Math.sin(turn) * thick * 0.9, at.z + Math.cos(turn) * thick * 0.8 + 0.02];
@@ -674,7 +676,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
     }
 
     const whole = bake(all, soft('#ffffff', { vertexColors: true, side: THREE.DoubleSide }, face.jaw));
-    if (!l.child) grow(whole.geometry);
+    if (l.age !== 'little') grow(whole.geometry, GROWN[l.age]);
     whole.receiveShadow = false; // a hat's shadow over the eyes, or the nose's over the mouth, only looks like dirt
     head.add(whole);
   }

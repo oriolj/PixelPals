@@ -176,6 +176,23 @@ default person: somebody else's face on you looks like a mistake. After 20 s wit
 - **G in the playground puts glasses on or takes them off** (with more players, for whoever has a hand up).
 - Not tried: real children, several real people at once. So a wardrobe to correct it by hand is still needed. It never says curly hair.
 
+**Ages: four, not seven** (`Look.age`, 2026-12-30). The same CLIP is asked for "the face of a N year old person" with 18 ages, and the years
+it leans to are averaged over the five looks. A younger avatar has a bigger, rounder head and bigger eyes. One look at 2,305 faces of known
+age, shrunk to the size a player's has, in percent:
+
+| Real age | little | kid | teen | adult |
+|---|---|---|---|---|
+| 3-6 | **80** | 17 | 2 | 0 |
+| 7-12 | 16 | **55** | 26 | 3 |
+| 13-17 | 1 | 19 | **55** | 24 |
+| 18 and more | 0 | 0 | 8 | **92** |
+
+- A mistake is nearly always the next age. Seven narrow ages (3-4, 5-6, 7-9...) were right in half of the faces, even with a fit
+  trained on the ages. Words alone do nearly as well as that fit, so nothing is trained on anybody's photo.
+- On our own photos of whole people: 29 of 31 children came out as little or kid, 142 of 152 adults as adults, none as a child.
+- The limits (7, 10, 15) are not real years: the words lean to the middle. The faces are from UTKFace, for measuring only and not in the
+  repo; the limits were chosen on part of them. Not tried yet: real children in front of the camera.
+
 What the first real player taught us (2026-12-30: "no glasses, no beard", then "grey beard and hair"):
 
 - **People sit close.** With a laptop on the table the hips are out of the picture, and the reader, which wanted them, never looked at
