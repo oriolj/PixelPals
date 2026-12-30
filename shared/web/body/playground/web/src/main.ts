@@ -19,7 +19,7 @@ import { createRng } from '@shared/rng.ts';
 import { run, urlOptions } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
 import { botMove } from './bot.ts';
-import { createSim, TICK, whoRaised, type Event, type Hand, type Input } from './sim.ts';
+import { createSim, REGROWN, TICK, whoRaised, type Event, type Hand, type Input } from './sim.ts';
 import { createView } from './view.ts';
 
 const HOP = 0.45; // seconds, for the keyboard's jump
@@ -43,6 +43,12 @@ addEventListener('keydown', (e) => {
   else { showCamera = !showCamera; drawCamera(); }
 }, { capture: true });
 
+/** A head has burst: the next one is a new look at the player. Without a camera, somebody else. */
+function newHead(lane: number): void {
+  if (dresser && tracker?.bodies[lane]) dresser.again(lane, REGROWN);
+  else if (!dresser) view.setLook(lane, randomLook(rng));
+}
+
 /** The camera misses glasses more than anything else. */
 function glasses() {
   const who = whoRaised(sim.state.players.map((p) => p.pose), []);
@@ -53,7 +59,7 @@ const players = new Players({ seatCount: 4 });
 const audio = createAudio();
 const view = createView(document.querySelector<HTMLCanvasElement>('#game')!);
 const live = options.demo === null; // demos and captures need no camera
-const tracker = live ? new BodyTracker(lanes, query.get('delegate') === 'CPU' ? 'CPU' : 'GPU', query.has('nofaces') ? null : query.get('faces') === 'GPU' ? 'GPU' : 'CPU') : null;
+const tracker = live ? new BodyTracker(lanes, query.get('delegate') === 'CPU' ? 'CPU' : 'GPU', query.has('nofaces') ? null : query.get('faces') === 'GPU' ? 'GPU' : 'CPU', !query.has('nohands')) : null;
 /** What a player wears until the camera has looked. */
 const plain = (lane: number): Look => ({ ...PLAIN, top: LANE_COLORS[lane] });
 const dresser = live && !query.has('nolook') ? new Dresser((lane, look) => {
@@ -162,6 +168,8 @@ run<Event>({
   draw(events, dt) {
     lookAfterTrackers();
     audio.play(events, sim.state.time, lanes);
+    for (const e of events) if (e.type === 'boom') newHead(e.lane);
+    audio.puff(Math.max(0, ...sim.state.players.map((p) => (p.touching ? p.swell : 0))));
     const tilt = Array.from({ length: lanes }, (_, lane) => {
       const n = [...held].find(([, h]) => h.lane === lane)?.[0], a = wii?.list.find((w) => w.n === n)?.accel;
       return a ? Math.atan2(a[0], a[2]) : 0;
@@ -175,7 +183,7 @@ run<Event>({
     bot = true;
     setLanes(lanes);
   },
-}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), faces: tracker?.faces?.stats, trouble, remotes: [...held], strain: view.strain, looks: view.looks }), tracker } });
+}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), faces: tracker?.faces?.stats, hands: tracker?.hands?.stats, trouble, remotes: [...held], strain: view.strain, looks: view.looks }), tracker } });
 
 /**
  * The runtime lowers the picture's quality when the GAME is slow. On a shared GPU the game stays at 60 and the

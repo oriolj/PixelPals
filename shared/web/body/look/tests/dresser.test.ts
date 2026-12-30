@@ -90,3 +90,26 @@ it('a child has no beard, and what is not known stays plain', () => {
   const look = dress([{ child: true, beard: 'beard', hat: 'cap' }, { child: true, beard: 'beard', hat: 'cap' }]);
   expect(look).toMatchObject({ child: true, beard: 'none', hat: 'cap', shoes: PLAIN.shoes });
 });
+
+it('waits for a hand to leave the face, but not for ever', async () => {
+  const chin = scriptedBody({ left: { x: 0.3, y: 0.4 } }, 0, 1), first = async (until: number) => {
+    let at = -1, now = 0;
+    const dresser = new Dresser(() => {}, { find: async () => { if (at < 0) at = now; return {}; }, close: () => {} });
+    for (; now < 12; now += 0.1) { dresser.update(now, [now < until ? chin : body], video); await Promise.resolve(); await Promise.resolve(); }
+    return at;
+  };
+  expect(await first(3)).toBeCloseTo(3, 0);
+  expect(await first(99)).toBeCloseTo(6, 0);
+});
+
+it('one lane can be looked at again, as if somebody new stood there', async () => {
+  const asked = [0, 0], dresser = new Dresser(() => {}, { find: async (_v, _b, lane) => { asked[lane]++; return {}; }, close: () => {} });
+  const tick = async (from: number, to: number) => { for (let i = from * 10; i < to * 10; i++) { dresser.update(i / 10, [body, body], video); await Promise.resolve(); await Promise.resolve(); } };
+  await tick(0, 10);
+  dresser.again(1, 2);
+  expect([dresser.looking(0), dresser.looking(1)]).toEqual([false, true]);
+  await tick(10, 12);
+  expect(asked).toEqual([5, 5]);
+  await tick(12, 20);
+  expect(asked).toEqual([5, 10]);
+});

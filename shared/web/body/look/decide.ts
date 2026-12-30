@@ -16,18 +16,26 @@ const colour = ([lightness, redness, yellowness]: Lab) => ({ lightness, redness,
 
 type Shape = Exclude<Look['beard'], 'none'>;
 /** How much a look leans to each kind of top and of beard, and to something round the neck. */
-export interface Leaning { tops: Record<Look['topStyle'], number>; beard: Record<Shape, number>; neck: Record<'buff' | 'scarf', number>; wrapped: number }
+export interface Leaning { tops: Record<Look['topStyle'], number>; beard: Record<Shape, number>; neck: Record<'buff' | 'scarf', number>; wrapped: number; /** A jacket worn open. */ open?: number }
 /** What one look at somebody found. `leaning`: too faint to decide in one look, so settle.ts averages it over all. */
 export type Answer = Partial<Look> & { leaning?: Leaning };
 
 /** A moustache alone is rare: only when it is clearer than both beards together. */
 export const shapeOf = ({ goatee, beard, moustache }: Record<Shape, number>): Shape => (moustache > goatee + beard ? 'moustache' : goatee > beard ? 'goatee' : 'beard');
 
+/** How much it looks like a jacket worn open: above 0 it is one. Two cloths of one paint are left closed: nobody would see the difference. */
+function openOf({ layers: two, words }: Measures): number {
+  if (!two || two.apart < 17 || two.rows < 0.55 || two.inner.hex === two.outer.hex) return -1;
+  // Broad, of quite another colour and all the way down: then the words matter less.
+  return sum(RULES.open, { open: words.open, uneven: two.uneven }) + (two.apart > 25 && two.wide > 0.3 ? 2.5 * (two.rows - 0.65) : 0);
+}
+
 /** `over`: is a jacket worn open? Then what CLIP says of the top is about the jacket. */
 export function topOf({ tops, neck, wrapped }: Leaning, sleeves?: Look['sleeves'], over: Look['over'] = 'none'): Pick<Look, 'topStyle' | 'neck'> & Partial<Look> {
-  if (over !== 'none') return { topStyle: 'tee', over: tops.hoodie > Math.max(0.4, tops.zip + tops.halfzip) ? 'hoodie' : 'jacket', neck: wrapped <= 0.85 ? 'none' : neck.scarf > neck.buff && neck.scarf > 0.5 && wrapped > 2.5 ? 'scarf' : 'buff' };
+  if (over !== 'none') return { topStyle: 'tee', over: tops.hoodie > Math.max(0.4, tops.zip + tops.halfzip) ? 'hoodie' : 'jacket', neck: wrapped <= 0.85 ? 'none' : neck.scarf > 0.85 && wrapped > 2.5 ? 'scarf' : 'buff' }; // inside a collar a buff looks much like a scarf
   // Two kinds of zip share what speaks for a zip, and a hoodie won by a hair from both: together first, then which of the two.
-  const { halfzip, zip, ...others } = tops, [other, sure] = most(others), bare = sleeves === 'short'; // nobody plays in a fleece with bare arms
+  // No t-shirt has sleeves to the elbows, so what speaks for one says nothing then.
+  const { halfzip, zip, ...rest } = tops, others = sleeves === 'up' ? { ...rest, tee: 0 } : rest, [other, sure] = most(others), bare = sleeves === 'short'; // nobody plays in a fleece with bare arms
   const style = bare ? (others.shirt > others.tee ? 'shirt' : 'tee') : halfzip + zip > sure ? (halfzip > zip ? 'halfzip' : 'zip') : other;
   const topStyle = style === 'tee' && sleeves === 'long' ? 'sweater' : style;
   // Under a jacket something closes the collar or nothing does, and a wrong yes only closes it. On a t-shirt a buff nobody wears is odd.
@@ -35,6 +43,7 @@ export function topOf({ tops, neck, wrapped }: Leaning, sleeves?: Look['sleeves'
   return { topStyle, neck: /zip|hoodie/.test(style) && wrapped > 1 ? 'buff' : 'none' };
 }
 
+const PUSHED = -0.8; // by the words alone, less than this has short sleeves
 /** The usual trunk width, in shoulder-to-hip lengths: a small child's is rounder. */
 const TRUNK = { child: 0.93, adult: 0.74 };
 export function decide(m: Measures): Answer {
@@ -67,7 +76,7 @@ export function decide(m: Measures): Answer {
   const { hairline } = m.kinds, bald = hairline.bald + hairline.sides;
   // Nearly everybody who is bald on top has some hair round the sides. Very sure only: between 0.8 and 0.94 were high foreheads and very short
   // hair, and calling those bald is unkind. A baby's thin hair looks bald to CLIP too.
-  if (!m.crown) { /* it was cut off: anything we say about the hair is a guess */ }
+  if (!m.crown) { if (!child && bald > 0.9) look.hairStyle = 'sides'; } // cut off: only a high bare forehead tells something
   else if (!hat && !child && bald > 0.94) look.hairStyle = 'sides';
   else {
     const long = says('longHair', 0.5, -0.5);
@@ -81,13 +90,15 @@ export function decide(m: Measures): Answer {
 
   if (m.neck) look.neckColor = m.neck.hex;
   const sleeves = says('longSleeves', 0.3, -0.3);
-  if (sleeves !== null) look.sleeves = sleeves ? 'long' : 'short';
-  // Two cloths of one paint are left closed: nobody would see the difference. Short sleeves mean a print or a tie.
-  const two = m.layers, open = !!two && two.apart > 17 && two.rows > 0.55 && two.inner.hex !== two.outer.hex && sleeves !== false && sum(RULES.open, { ...numbers, uneven: two.uneven }) > 0;
+  // Bare forearms, but cloth down to the elbows: a t-shirt's sleeve ends half way there.
+  const up = !sleeves && (m.elbows ?? 0) > 0.95 && m.words.sleeves > PUSHED;
+  if (sleeves !== null || up) look.sleeves = sleeves ? 'long' : up ? 'up' : 'short';
+  const two = m.layers, opened = openOf(m), open = opened > 0;
+  if (open && look.sleeves === 'short') look.sleeves = 'up';
   if (two) look.over = open ? 'jacket' : 'none';
-  if (open) Object.assign(look, { top: two.inner.hex, overColor: two.outer.hex, sleeves: 'long' });
+  if (two && open) Object.assign(look, { top: two.inner.hex, overColor: two.outer.hex, sleeves: look.sleeves ?? 'long' });
   else if (m.top) look.top = m.top.hex;
-  look.leaning = { tops: m.kinds.topStyle, beard: m.kinds.beardShape, neck: m.kinds.neck, wrapped: m.words.wrapped };
+  look.leaning = { tops: m.kinds.topStyle, beard: m.kinds.beardShape, neck: m.kinds.neck, wrapped: m.words.wrapped, ...(two && { open: opened }) };
   Object.assign(look, topOf(look.leaning, look.sleeves, look.over));
 
   const skirt = m.legs ? says('skirt', 1, 0) : null;

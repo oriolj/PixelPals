@@ -32,7 +32,8 @@ export function closeUps(body: Body, width: number, height: number): Record<Excl
 
 export function wholeOf(body: Body, width: number, height: number): Square {
   const { x, y, size, unit } = headOf(body, width, height);
-  const all = (Object.keys(body) as JointName[]).filter((n) => hipsSeen(body) || (body[n].sure >= SURE && body[n].y <= 1)).map((n) => spot(body, n, width, height));
+  // Without hips in the picture the chest may still go on to its edge: elbows below it say so.
+  const all = (Object.keys(body) as JointName[]).filter((n) => hipsSeen(body) || body[n].sure >= SURE).map((n) => spot(body, n, width, height)).map((p) => (hipsSeen(body) ? p : { x: p.x, y: Math.min(p.y, height) }));
   const left = Math.min(x + 0.3 * unit, ...all.map((p) => p.x)), right = Math.max(x + size - 0.3 * unit, ...all.map((p) => p.x));
   const top = Math.min(y + 0.2 * unit, ...all.map((p) => p.y)), low = Math.max(...all.map((p) => p.y)) + 0.35 * unit; // the feet end below the ankles
   const side = Math.max(right - left, low - top) * 1.04;

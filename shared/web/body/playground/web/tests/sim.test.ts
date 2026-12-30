@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { Puppet } from '../../../puppet.ts';
 import { scriptedBody, type Puppeteer } from '../../../scripted.ts';
 import { botMove } from '../src/bot.ts';
-import { createSim, TICK, whoRaised, type Event, type Hand } from '../src/sim.ts';
+import { createSim, HEADLESS, headSize, REGROWN, TICK, whoRaised, type Event, type Hand } from '../src/sim.ts';
 
 type Move = Puppeteer & { fire?: boolean; wand?: Hand };
 function play(seconds: number, lanes: number, move: (lane: number, t: number, sim: ReturnType<typeof createSim>) => Move | null, seed = 1) {
@@ -71,4 +71,19 @@ it('a head pops what it touches, and somebody who stands still pops nothing', ()
   const run = (seconds: number, x: (t: number) => number) => { let pops = 0; for (let t = 0; t < seconds; t += TICK) pops += sim.step([{ pose: at(x(t)), wand: null, fire: false }]).filter((e) => e.type === 'pop').length; return pops; };
   expect(run(20, () => 0)).toBe(0);
   expect(run(20, (t) => Math.sin(t * 2) * 1.1)).toBeGreaterThan(5);
+});
+
+it('a finger on the nose and the other hand up: the head swells, bursts once, and a new one grows', () => {
+  const nose = { left: { x: 0.33, y: 0.45 }, right: { x: 0.25, y: 1.1 } };
+  const { count, sim } = play(9, 2, (lane, t) => (lane === 0 && t > 1 && t < 4.4 ? nose : {}));
+  expect([count('boom', 0), count('boom', 1), count('giant')]).toEqual([1, 0, 0]);
+  expect(headSize(sim.state.players[0])).toBe(1);
+  let biggest = 0;
+  const short = play(6, 1, (_, t, { state }) => { biggest = Math.max(biggest, headSize(state.players[0])); return t > 1 && t < 2.5 ? nose : {}; });
+  expect(short.count('boom')).toBe(0); // let go in time: it shrinks again
+  expect(biggest).toBeGreaterThan(1.4);
+  expect(headSize(short.sim.state.players[0])).toBe(1);
+  expect(play(6, 1, () => ({ left: nose.left })).count('boom')).toBe(0); // a chin in a hand is only that
+  expect(headSize({ swell: 0, burst: HEADLESS })).toBeCloseTo(0);
+  expect(headSize({ swell: 0, burst: REGROWN })).toBe(1);
 });

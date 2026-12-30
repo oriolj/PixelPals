@@ -8,14 +8,14 @@ import binary from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url
 import model from '../../../.tools/models/face_landmarker.task?url';
 import type { Box } from './contract.ts';
 import { faceOf, type FaceSeen } from './face.ts';
+import type { FromLooker } from './looker.ts';
 import type { Delegate } from './worker.ts';
 
 export type ToFaceWorker = { delegate: Delegate } | { frame: VideoFrame; box: Box };
-export type FromFaceWorker = { ready: true } | { seen: FaceSeen | null; tookMs: number } | { failed: string };
 
 const SIZE = 256; // the model's own
 const full = (url: string) => new URL(url, self.location.href).href;
-const post = (message: FromFaceWorker) => self.postMessage(message);
+const post = (message: FromLooker<FaceSeen>) => self.postMessage(message);
 let finder: FaceLandmarker, pen: OffscreenCanvasRenderingContext2D;
 
 async function load(delegate: Delegate) {

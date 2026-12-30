@@ -1,5 +1,6 @@
 /** Bodies without a camera, in the tracker's own terms: for the keyboard, pads, bots, demos and tests. */
 import { seenAs, type Face } from './face.ts';
+import { handsAs, type Side } from './hand.ts';
 import { JOINTS, type Body, type JointName } from './contract.ts';
 
 export interface Puppeteer {
@@ -13,6 +14,8 @@ export interface Puppeteer {
   head?: { turn: number; nod: number; tilt: number };
   /** Absent: not known, the avatar blinks and smiles by itself. */
   face?: Partial<Face>;
+  /** 0 an open hand, 1 a fist. Absent: not known. */
+  fists?: Partial<Record<Side, number>>;
 }
 const TORSO = 0.22; // of the picture's height
 const AT: Record<JointName, [number, number]> = { // torsos from the hips, y down
@@ -38,5 +41,6 @@ export function scriptedBody(p: Puppeteer, lane: number, lanes: number, ratio = 
   const head = p.head ?? { turn: 0.5 * sum('x'), nod: -0.25 * sum('y'), tilt: -0.12 * sum('x') };
   body.head = { ...head, x: body.nose.x, y: body.nose.y };
   if (p.face) body.face = seenAs({ left: 0, right: 0, mouth: 0, smile: 0, brows: 0, ...p.face }, head);
+  if (p.fists) body.hands = handsAs(p.fists);
   return body;
 }

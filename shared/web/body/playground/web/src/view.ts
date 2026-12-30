@@ -6,7 +6,7 @@ import type { Look } from '../../../look.ts';
 import { LANE_COLORS } from '../../../picture.ts';
 import type { Point } from '../../../puppet.ts';
 import { CAMERA, createScene } from './scene.ts';
-import { LANE, TOP, laneX, type Event, type State } from './sim.ts';
+import { headSize, LANE, TOP, laneX, type Event, type State } from './sim.ts';
 
 const MAX_BUBBLES = 48, MAX_SPARKS = 420, MAX_RINGS = 24;
 /** Never draw more than this, whatever the screen: a sharper picture costs skeletons, and the game's own speed does not show it. */
@@ -110,7 +110,7 @@ export function createView(canvas: HTMLCanvasElement) {
     frame();
   }
 
-  let width = 1280, height = 720, ratio = 1, away = 14, strain = 0, shadows = true;
+  let width = 1280, height = 720, ratio = 1, away = 14, strain = 0, shake = 0, shadows = true;
   function frame() {
     place.sun.castShadow = shadows && strain < 2;
     renderer.setPixelRatio(ratio * [1, 0.8, 0.8, 0.6][strain] * Math.min(1, Math.sqrt(MAX_PIXELS / Math.max(1, width * height))));
@@ -152,6 +152,11 @@ export function createView(canvas: HTMLCanvasElement) {
           if (pops.length >= MAX_RINGS) pops.shift();
           pops.push({ x: e.x, y: e.y, r: e.r, age: 0, hue: e.hue });
           dolls[e.lane].joy = 1;
+        } else if (e.type === 'boom') {
+          for (let i = 0; i < 6; i++) burst(e.x + (Math.random() - 0.5) * 1.6, e.y + (Math.random() - 0.5) * 1.6, i / 6, 45, 8, 0.13, 1.6);
+          for (const [r, hue] of [[1.7, 0.12], [1.2, 0.95]]) { if (pops.length >= MAX_RINGS) pops.shift(); pops.push({ x: e.x, y: e.y, r, age: 0, hue }); }
+          shake = 1;
+          dolls[e.lane].joy = 3;
         } else if (e.type === 'giant') { for (let i = 0; i < 5; i++) burst(e.x, e.y, i / 5, 50, 9, 0.12, 1.8); for (const d of dolls) d.joy = 3; }
         else if (e.type === 'arrive') burst(e.x, 1, 0.12, 30, 4, 0.08);
         else if (e.type === 'jump') { dolls[e.lane].waveAge = 0; dolls[e.lane].wave.position.x = e.x; dolls[e.lane].joy = 1; }
@@ -170,7 +175,8 @@ export function createView(canvas: HTMLCanvasElement) {
         const { joints } = p.pose;
         d.at ??= structuredClone(joints);
         for (const n of JOINTS) { d.at[n].x += (joints[n].x - d.at[n].x) * (first ? 1 : near); d.at[n].y += (joints[n].y - d.at[n].y) * (first ? 1 : near); }
-        d.avatar.update(d.at, x0, p.pose.handsUp ? 1 : Math.min(1, d.joy), dt, p.pose.head, p.pose.face);
+        d.avatar.setHead(headSize(p));
+        d.avatar.update(d.at, x0, p.pose.handsUp ? 1 : Math.min(1, d.joy), dt, p.pose.head, p.pose.face, p.pose.fists);
         if (p.wand) { d.wand.position.copy(d.avatar.hand(p.wand === 'leftHand' ? 'left' : 'right').position); d.wand.position.z += 0.08; d.wand.rotation.z = -tilt[lane]; }
       });
 
@@ -224,7 +230,9 @@ export function createView(canvas: HTMLCanvasElement) {
 
       place.update(dt);
       // A breath of movement, so that the world has depth; too small to disturb the aim.
-      camera.position.set(Math.sin(state.time * 0.23) * 0.22, CAMERA.y + Math.sin(state.time * 0.31) * 0.06, away);
+      shake = Math.max(0, shake - dt * 2.5);
+      const jolt = shake * shake * 0.16;
+      camera.position.set(Math.sin(state.time * 0.23) * 0.22 + Math.sin(state.time * 71) * jolt, CAMERA.y + Math.sin(state.time * 0.31) * 0.06 + Math.sin(state.time * 83) * jolt, away);
       camera.lookAt(0, CAMERA.look, 0);
       renderer.render(scene, camera);
     },

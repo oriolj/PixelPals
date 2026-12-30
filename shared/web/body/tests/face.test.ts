@@ -143,19 +143,21 @@ it('the tracker leaves no picture of the camera open, whatever happens: a camera
   tracker.onError = () => {};
   await tracker.start();
   const say = (w: (typeof workers)[0], data: object) => { for (const m of w.sent.splice(0)) m.frame!.close(); w.onmessage({ data }); };
-  const face = workers.find((w) => w.url.includes('face-worker'))!, lanes = () => workers.filter((w) => w !== face).slice(-2);
-  for (const w of [face, ...lanes()]) say(w, { ready: true });
-  const answers = [{ body, box: { x: 0.2, y: 0.2, size: 90 }, tookMs: 5 }, { body: null, box: null, tookMs: 5 }, { failed: 'lost the GPU' }];
+  const [face, hand] = ['face-worker', 'hand-worker'].map((name) => workers.find((w) => w.url.includes(name))!), lanes = () => workers.filter((w) => w !== face && w !== hand).slice(-2);
+  for (const w of [face, hand, ...lanes()]) say(w, { ready: true });
+  const answers = [{ body, box: { x: 0.2, y: 0.2, size: 90 }, hands: { left: { x: 0.2, y: 0.5, size: 90, angle: 0 }, right: null }, tookMs: 5 }, { body: null, box: null, hands: null, tookMs: 5 }, { failed: 'lost the GPU' }];
   for (let i = 0; i < 30; i++) {
     next(i, {});
     if (i % 4 === 3) next(i, {}); // the trackers are late: a second picture waits
     if (i === 12) { tracker.setLanes(2); for (const w of lanes()) say(w, { ready: true }); continue; } // in the middle of a picture
     lanes().forEach((w, lane) => say(w, answers[(i + lane) % 3]));
     if (i % 5 === 0) say(face, i === 25 ? { failed: 'no memory' } : { seen: seen(), tookMs: 9 });
+    if (i % 4 === 0) say(hand, i === 24 ? { failed: 'no memory' } : { seen: { left: { curl: 0.9, sure: 1 }, right: null }, tookMs: 9 });
     while (lanes().some((w) => w.sent.length)) for (const w of lanes()) if (w.sent.length) say(w, answers[0]);
   }
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   say(face, { seen: null, tookMs: 1 });
+  say(hand, { seen: null, tookMs: 1 });
   expect(film.open).toBe(0);
-  expect(workers).toHaveLength(5);
+  expect(workers).toHaveLength(6);
 });

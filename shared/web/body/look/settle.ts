@@ -42,7 +42,8 @@ export function settle(answers: readonly Answer[]): Partial<Look> {
     const values = given(key);
     if (values.length) out[key] = most(values)[0];
   }
-  const leaning = answers.flatMap((a) => a.leaning ?? []);
+  const leaning = answers.flatMap((a) => a.leaning ?? []), opened = leaning.flatMap((l) => l.open ?? []);
+  if (opened.length) out.over = opened.reduce((a, b) => a + b) > 0 ? 'jacket' : 'none';
   if (leaning.length) {
     const lean = average(leaning);
     Object.assign(out, topOf(lean, out.sleeves as Look['sleeves'], out.over as Look['over']));
@@ -54,6 +55,7 @@ export function settle(answers: readonly Answer[]): Partial<Look> {
     const values = given(key, key === 'hatColor' ? answers.filter((a) => a.hat === out.hat) : key === 'top' && alike.length ? alike : answers);
     if (values.length && !(key === 'hatColor' && (out.hat ?? 'none') === 'none')) out[key] = middle(values);
   }
+  if (out.hairStyle === 'sides' && out.beard && out.beard !== 'none') out.hair = out.beardColor; // as in one answer: too little of it to measure
   const builds = given('build');
   if (builds.length) out.build = median(builds);
   return out as Partial<Look>;

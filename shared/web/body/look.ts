@@ -25,7 +25,7 @@ export interface Look {
   /** A tube of cloth round the neck, or a scarf. */
   neck: 'none' | 'buff' | 'scarf';
   neckColor: string;
-  sleeves: 'short' | 'long';
+  /** `up`: long ones pushed up to the elbows. */ sleeves: 'short' | 'long' | 'up';
   /** A dress or a skirt: the bottom's colour, over the legs. */
   skirt: boolean;
   bottom: string;
@@ -52,7 +52,7 @@ export function randomLook(rng: () => number): Look {
     hat: pick('none', 'none', 'cap', 'beanie'), hatColor: pick('#d9483b', '#2f7fd1', '#f2b632', '#3f9b6c', '#7a52b3'),
     glasses: rng() < 0.3, frames: pick('round', 'square'), beard: grownup ? pick('none', 'beard', 'goatee', 'moustache') : 'none',
     topStyle: pick('tee', 'tee', 'sweater', 'halfzip', 'zip', 'hoodie', 'shirt'), neck: pick('none', 'none', 'none', 'buff', 'scarf'), neckColor: pick('#d9483b', '#2f7fd1', '#f2b632', '#4a4a55'),
-    top: pick('#ef6a5a', '#3f8fe0', '#f4c542', '#5bb97c', '#a06cd5', '#f5f1e8', '#f08fb4'), sleeves: pick('short', 'long'),
+    top: pick('#ef6a5a', '#3f8fe0', '#f4c542', '#5bb97c', '#a06cd5', '#f5f1e8', '#f08fb4'), sleeves: pick('short', 'long', 'up'),
     over: pick('none', 'none', 'none', 'none', 'jacket', 'hoodie'), overColor: pick('#34457a', '#4a4a55', '#d9483b', '#2f6b45', '#7d828a'),
     skirt: rng() < 0.2, bottom: pick('#34406b', '#4a4a55', '#8b6b4a', '#c95d7b', '#2f6f73'), trousers: pick('long', 'short'),
     shoes: pick('#f2f2f2', '#e0483e', '#33353f', '#2f9e8f'), build: 0.9 + rng() * 0.3, child: !grownup,

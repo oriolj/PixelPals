@@ -62,6 +62,15 @@ $(POSE_MODEL):
 FACE_MODEL    := .tools/models/face_landmarker.task
 $(FACE_MODEL): URL := https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 $(FACE_MODEL): SHA := 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+# Open hands and fists: the half of Google's Hand Landmarker that reads a close-up (5 MB). The skeleton says where to look.
+HAND_MODEL    := .tools/models/hand_landmarks_detector.tflite
+$(HAND_MODEL): URL := https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+$(HAND_MODEL): SHA := fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+$(HAND_MODEL):
+	@mkdir -p $(@D)
+	@echo -e "$(C)Model -> $@$(R)"
+	@curl -fsSLo $@.task $(URL)
+	@echo "$(SHA)  $@.task" | sha256sum -c --quiet && unzip -p $@.task $(@F) > $@.part && mv $@.part $@ && command rm -f $@.task
 # What the camera reads an avatar from (shared/web/body/look): 368 MB, so only for the pages that use it.
 PARTS_MODEL   := .tools/models/selfie_multiclass_256x256.tflite
 WORDS_MODEL   := .tools/models/clip_vit_b32_image.tflite
@@ -77,10 +86,10 @@ $(PARTS_MODEL) $(WORDS_MODEL) $(FACE_MODEL):
 
 look-models: $(PARTS_MODEL) $(WORDS_MODEL) ## Download the models that dress an avatar from the camera (368 MB)
 
-mirror: setup-web $(POSE_MODEL) $(FACE_MODEL) ## Try body tracking in this room: camera, lanes, skeletons, delay (ARGS="--windowed")
+mirror: setup-web $(POSE_MODEL) $(FACE_MODEL) $(HAND_MODEL) ## Try body tracking in this room: camera, lanes, skeletons, delay (ARGS="--windowed")
 	@shared/web/body/start.sh mirror $(ARGS)
 
-playground: setup-web $(POSE_MODEL) $(FACE_MODEL) look-models ## Bubble playground: a small game that tries the whole body-tracking stack (ARGS="--windowed")
+playground: setup-web $(POSE_MODEL) $(FACE_MODEL) $(HAND_MODEL) look-models ## Bubble playground: a small game that tries the whole body-tracking stack (ARGS="--windowed")
 	@shared/web/body/start.sh playground $(ARGS)
 
 setup: setup-tools setup-web ## Shared tools (Godot, Python, web), then set up every built game

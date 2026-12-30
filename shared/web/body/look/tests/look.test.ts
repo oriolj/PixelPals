@@ -151,6 +151,8 @@ it('hair is not guessed when the top of the head is outside the picture', () => 
   const cut = decide(say({ beard: 4, longHair: -4 }, { crown: false }));
   expect(cut).not.toHaveProperty('hairStyle');
   expect(cut.hair).toBe(cut.beardColor);
+  const { kinds } = seen();
+  expect(decide(say({ beard: 4 }, { crown: false, kinds: { ...kinds, hairline: { bald: 0.95, sides: 0, hair: 0.05, hat: 0 } } })).hairStyle).toBe('sides');
 });
 
 it('a child never gets a beard', () => expect(decide(say({ child: 5, childFace: 5, beard: 9 }))).toMatchObject({ child: true, beard: 'none' }));
@@ -176,6 +178,7 @@ it('a jacket worn open: its own cloth on the arms and both sides, the t-shirt do
   expect(wear(front, { open: 1 })).toMatchObject({ over: 'jacket', top: '#dcc7a3', overColor: '#d9483b', sleeves: 'long', topStyle: 'tee' });
   expect(wear(front, { open: -3 })).toMatchObject({ over: 'none' }); // a tie
   expect(wear({ ...front, from: 0.4, to: 0.5, wide: 0.18 }, { open: 1 })).toMatchObject({ over: 'none' }); // a print
+  expect(wear(front, { open: 0.5, sleeves: -5 })).toMatchObject({ over: 'jacket', sleeves: 'up' });
   expect(wear(undefined, { open: 3 })).toMatchObject({ over: 'none', top: '#d9483b' });
 });
 

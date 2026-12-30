@@ -22,10 +22,11 @@ export interface Avatar {
   setLook(look: Look): void;
   /** Nobody knows yet what they look like: a pearly body, being dressed. Off: the last look given, also one given meanwhile. */
   setMystery(on: boolean): void;
+  /** The head as a balloon: 1 as always, more is bigger, 0 is none. Until it is said again. */ setHead(size: number): void;
   /** Still being dressed, perhaps in its first clothes already: shirts and buttons fly round it. */
   setBusy(on: boolean): void;
   /** `joy` 0..1 opens the smile when the player's own face is not known. `x`: where the lane's middle is. */
-  update(joints: Joints, x: number, joy: number, dt: number, head?: Head | null, face?: Face | null): void;
+  update(joints: Joints, x: number, joy: number, dt: number, head?: Head | null, face?: Face | null, fists?: { left: number | null; right: number | null }): void;
   /** Where the hand is in space, for things to hold. */
   hand(side: 'left' | 'right'): THREE.Object3D;
 }
@@ -215,7 +216,8 @@ export function createAvatar(look: Look, seat: string): Avatar {
   let torso = new THREE.Group(), head = new THREE.Group(), neck = new THREE.Mesh(), wrap: THREE.Group | null = null, skirt: THREE.Mesh | null = null;
   let face: PaintedFace | null = null;
   const swarm = new THREE.Group();
-  let R = 0.5, lift = 0, blinkIn = 2, looked = 0, worn = look, mystery = false, busy = false, crowd = 0;
+  let R = 0.5, lift = 0, blinkIn = 2, looked = 0, worn = look, mystery = false, busy = false, crowd = 0, balloon = 1;
+  const grip = { left: new Spring(), right: new Spring() };
   const mood = { left: new Spring(), right: new Spring(), mouth: new Spring(), smile: new Spring(), brows: new Spring() };
   const sway: Record<keyof Head, Spring> = { turn: new Spring(), nod: new Spring(), tilt: new Spring(), x: new Spring(), y: new Spring() };
   const at = {} as Record<JointName, THREE.Vector3>, glow = { value: 0 };
@@ -247,11 +249,24 @@ export function createAvatar(look: Look, seat: string): Avatar {
     looked = 1;
   }
   function drawHand(s: 'left' | 'right', color: THREE.ColorRepresentation, m: THREE.Material) {
-    const hand = new THREE.Group(), flesh = paint(color, SKIN), out = s === 'left' ? -1 : 1;
-    mesh(ball(12), flesh, hand, 0, 0.06, 0, 0.158, 0.165, 0.115);
-    for (let f = 0; f < 4; f++) mesh(ball(8), flesh, hand, (f - 1.5) * 0.068, 0.185 - Math.abs(f - 1.6) * 0.022, 0.005, 0.05, 0.085, 0.066);
-    mesh(ball(8), flesh, hand, -out * 0.15, 0.075, 0.03, 0.06, 0.105, 0.062).rotation.z = out * 0.65;
-    hands[s].add(bake(hand, m));
+    const out = s === 'left' ? -1 : 1;
+    /** Open: long fingers spread like a fan and a thumb to the side. A fist: a round knot with the fingers rolled up in front and the thumb over them. */
+    const shape = (closed: boolean) => {
+      const hand = new THREE.Group(), flesh = paint(color, SKIN), at = (o: THREE.Mesh, turn: number) => { o.rotation.z = turn; };
+      if (closed) mesh(ball(12), flesh, hand, 0, 0.095, -0.005, 0.15, 0.145, 0.125); else mesh(ball(12), flesh, hand, 0, 0.075, 0, 0.142, 0.15, 0.088);
+      for (let f = 0; f < 4; f++) {
+        const k = f - 1.5, tall = 1 - Math.abs(f - (s === 'left' ? 1.3 : 1.7)) * 0.1;
+        if (closed) mesh(ball(10), flesh, hand, k * 0.068, 0.125 - Math.abs(k) * 0.008, 0.088, 0.043, 0.082, 0.062);
+        else at(mesh(ball(10), flesh, hand, k * 0.084, 0.17 + 0.105 * tall, 0.005, 0.044, 0.125 * tall, 0.05), -k * 0.19);
+      }
+      if (closed) at(mesh(ball(10), flesh, hand, -out * 0.045, 0.04, 0.135, 0.046, 0.105, 0.045), out * 1.25); else at(mesh(ball(10), flesh, hand, -out * 0.165, 0.105, 0.02, 0.047, 0.115, 0.052), out * 0.85);
+      return bake(hand, m);
+    };
+    const open = shape(false), fist = shape(true), { morphAttributes } = open.geometry;
+    for (const name of ['position', 'normal'] as const) morphAttributes[name] = [fist.geometry.attributes[name]];
+    open.updateMorphTargets();
+    fist.geometry.dispose();
+    hands[s].add(open);
     object.add(hands[s]);
   }
   function drawFoot(s: 'left' | 'right', foot: THREE.Group, m: THREE.Material) {
@@ -321,7 +336,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
     clear();
     const matt = soft('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), white = '#fbfbf7';
     const over = l.over !== 'none', outside = over ? l.overColor : l.top; // the sleeves are the jacket's
-    const wide = l.build, long = over || l.sleeves === 'long', sweater = !over && l.topStyle === 'sweater', covered = l.trousers === 'long' && !l.skirt;
+    const wide = l.build, long = l.sleeves === 'long', pushed = l.sleeves === 'up' || (over && !long), sweater = !over && l.topStyle === 'sweater', covered = l.trousers === 'long' && !l.skirt;
     const cloth = new THREE.Color(outside), skin = new THREE.Color(l.skin), cuff = new THREE.Color(seam(outside, sweater ? 0.16 : 0.22)), legs = new THREE.Color(l.bottom), sock = new THREE.Color(white), mine = new THREE.Color(seat), wool = sweater ? WOOL : 0.88;
     /** A band that lies on the limb, with a round edge at both ends. */
     const band = (from: number, to: number, r: number, thick: number, color: THREE.Color, rough = 0.6): Sleeve => ({ cut: [[from, r - 0.01], [from, r + thick * 0.7], [lerp(from, to, 0.25), r + thick], [lerp(from, to, 0.75), r + thick], [to, r + thick * 0.7], [to, r - 0.01]], color, rough, smooth: 9 });
@@ -330,6 +345,8 @@ export function createAvatar(look: Look, seat: string): Avatar {
     const folds = (at: number, deep: number) => (t: number, angle: number) => deep * Math.exp(-(((t - at) / 0.2) ** 2)) * Math.sin(t * 46 + Math.sin(angle + at) * 1.4);
     const sleeves: Sleeve[] = long
       ? [{ cut: [...arm.slice(0, -1), [2.86, 0.112 * fat], [2.93, 0.118 * fat], [2.95, 0.1 * fat], [2.9, 0.085 * fat]], color: cloth, rough: wool, smooth: 40, fold: (t, w) => folds(2, 0.0065)(t, w) + folds(2.72, 0.0045)(t, w) }, band(2.86, 2.97, 0.106 * fat, 0.014, cuff, wool)]
+      : pushed ? [{ cut: [[1.9, 0.115 * fat], [2.2, 0.118 * fat], [2.5, 0.11 * fat], [3, 0.1 * fat]], color: skin, rough: SKIN }, // pushed up, in thick folds
+        { cut: [...arm.slice(0, 5), [2.2, 0.142 * fat], [2.34, 0.15 * fat], [2.4, 0.142 * fat], [2.4, 0.115 * fat], [2.3, 0.1 * fat]], color: cloth, rough: wool, smooth: 44, fold: (t, w) => 0.011 * smoothstep(t, 1.6, 2.1) * (1 - smoothstep(t, 2.3, 2.4)) * Math.sin(t * 40 + Math.sin(w) * 1.2) }, band(2.31, 2.42, 0.142 * fat, 0.014, cuff, wool)]
       : [{ cut: [[1.35, 0.118 * fat], [1.7, 0.118 * fat], ...arm.slice(4)], color: skin, rough: SKIN },
         { cut: [...arm.slice(0, 3), [1.3, 0.162 * fat], [1.6, 0.171 * fat], [1.655, 0.172 * fat], [1.665, 0.16 * fat], [1.6, 0.15 * fat], [1.4, 0.13 * fat]], color: cloth, rough: wool, smooth: 24, fold: folds(1.35, 0.003) }, band(1.585, 1.63, 0.171 * fat, 0.006, cuff, wool)];
     sleeves.push(band(long ? 2.6 : 2.74, long ? 2.73 : 2.87, (long ? 0.11 : 0.1) * fat, 0.022, mine, 0.4)); // whose is it: the lane's colour
@@ -674,6 +691,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
   return {
     object, hand: (side) => hands[side],
     setLook(l) { worn = l; if (!mystery) dress(l); },
+    setHead(size) { balloon = size; },
     setMystery(on) {
       if (on === mystery) return;
       mystery = on;
@@ -681,7 +699,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
       else dress(worn);
     },
     setBusy(on) { busy = on; },
-    update(joints, x, joy, dt, looks = null, seen = null) {
+    update(joints, x, joy, dt, looks = null, seen = null, fists = { left: null, right: null }) {
       const mid = (p: Point, q: Point) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
       const chest = mid(joints.leftShoulder, joints.rightShoulder), hips = mid(joints.leftHip, joints.rightHip);
       for (const n of Object.keys(joints) as JointName[]) {
@@ -708,6 +726,8 @@ export function createAvatar(look: Look, seat: string): Avatar {
       limbs?.update();
       for (const f of feet) { f.mesh.position.copy(at[f.at]); f.mesh.rotation.set(Math.min(0.5, Math.max(0, at[f.at].y - 0.15) * 1.5), f.at === 'leftFoot' ? -0.3 : 0.3, 0); }
       for (const s of ['left', 'right'] as const) {
+        const palm = hands[s].children[0] as THREE.Mesh | undefined; // nobody knows: half closed, as hands are at rest
+        if (palm?.morphTargetInfluences) palm.morphTargetInfluences[0] = Math.max(0, Math.min(1, grip[s].follow(fists[s] ?? 0.35, dt, 24)));
         hands[s].position.copy(at[`${s}Hand`]);
         along.subVectors(at[`${s}Hand`], at[`${s}Elbow`]).normalize();
         hands[s].quaternion.setFromUnitVectors(Y, along);
@@ -721,26 +741,29 @@ export function createAvatar(look: Look, seat: string): Avatar {
       // Without a face to go by the nose says where the head is, and a little where it looks.
       const nose = Math.max(-0.5, Math.min(0.5, joints.nose.x - chest.x)), go = (k: keyof Head, want: number) => sway[k].follow(want, dt, NECK);
       const side = go('x', looks ? looks.x : nose), up = go('y', looks ? looks.y : joints.nose.y - chest.y);
-      head.position.set(x + chest.x + side * 0.9, chest.y + Math.max(up - 0.3, 0.17) + R * 0.98 + lift, 0.04);
+      head.position.set(x + chest.x + side * 0.9, chest.y + Math.max(up - 0.3, 0.17) + R * 0.98 * Math.max(0.3, balloon) + lift, 0.04 - R * 0.8 * Math.max(0, balloon - 1)); // a balloon grows up and back: the hand stays in front
+      head.visible = neck.visible = balloon > 0.01;
       head.rotation.set(0.04 + go('nod', looks ? looks.nod : 0), go('turn', looks ? looks.turn : nose * 1.1), go('tilt', looks ? looks.tilt : -nose * 0.55 - (chest.x - hips.x) * 0.2), 'ZYX');
       a.set(x + chest.x, chest.y - 0.02, 0);
-      b.copy(head.position).y -= R * 0.7;
+      b.copy(head.position).y -= R * 0.7 * Math.max(0.3, balloon);
+      b.z *= 0.3;
       stretch(neck, a, b);
       if (wrap) { wrap.position.set(x + chest.x, chest.y, 0.01); wrap.quaternion.setFromUnitVectors(Y, along.subVectors(b, a).normalize()); }
 
       glow.value += dt;
       if ((blinkIn -= dt) < 0) blinkIn = 1.5 + Math.random() * 3.5;
       // The player's own face, or without one a face that blinks and is glad by itself.
-      const blink = blinkIn < 0.12 ? 1 : 0, m = seen ?? { left: blink, right: blink, mouth: joy * 0.85, smile: joy, brows: joy * 0.4 }, wander = mystery ? 0.07 : 0.008;
+      const blink = blinkIn < 0.12 ? 1 : 0, m = seen ?? { left: blink, right: blink, mouth: joy * 0.85, smile: joy, brows: joy * 0.4 }, blown = Math.min(1, Math.max(0, balloon - 1) * 0.8), wander = mystery ? 0.07 : 0.008;
       face?.set(
-        mood.left.follow(m.left, dt, 45), mood.right.follow(m.right, dt, 45), Math.max(0, mood.mouth.follow(m.mouth, dt, 26)),
-        mood.smile.follow(m.smile > 0 ? 0.3 + 0.7 * m.smile : 0.3 + 1.2 * m.smile, dt, 14), mood.brows.follow(m.brows, dt, 14), // at rest a friendly face
+        mood.left.follow(m.left * (1 - blown), dt, 45), mood.right.follow(m.right * (1 - blown), dt, 45), Math.max(0, mood.mouth.follow(Math.max(m.mouth, blown * 0.7), dt, 26)),
+        mood.smile.follow(m.smile > 0 ? 0.3 + 0.7 * m.smile : 0.3 + 1.2 * m.smile, dt, 14), mood.brows.follow(Math.max(m.brows, blown), dt, 14), // at rest a friendly face
         Math.sin(glow.value * 1.3) * wander + head.rotation.y * 0.045, -head.rotation.x * 0.04);
       crowd += ((busy || mystery ? 1 : 0) - crowd) * Math.min(1, dt * 4);
       if (crowd > 0.01) { if (!swarm.children.length) drawSwarm(); fly(x + hips.x, 0.1, head.position.y + R * 0.9); }
       swarm.visible = crowd > 0.01;
       looked = Math.max(0, looked - dt * 2.5); // a new look arrives with a little bounce
-      head.scale.setScalar(R * (1 + Math.sin(looked * Math.PI) * 0.18));
+      const shiver = Math.sin(glow.value * (14 + 26 * blown)) * 0.045 * blown;
+      head.scale.setScalar(R * Math.max(0.01, balloon) * (1 + Math.sin(looked * Math.PI) * 0.18)).multiply(a.set(1 + shiver, 1 - shiver, 1));
     },
   };
 }

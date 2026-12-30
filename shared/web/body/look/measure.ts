@@ -21,6 +21,7 @@ export interface Layers {
   /** How different the two cloths are (CIE Lab, brightness counts half: a lamp on one side is no other cloth). */ apart: number;
   /** In how much of the chest's height it is so. */ rows: number;
   /** How much its width changes from row to row, in shoulder widths. A print is an island, an opening is not. */ uneven: number;
+  /** Its width, in shoulder widths: a tie is narrow. */ wide: number;
   inner: Vote; outer: Vote;
 }
 
@@ -33,6 +34,7 @@ export interface Measures {
   /** Something worn over the eyes. */ onEyes: number;
   /** Hair lower than the mouth, in squares of the head's unit. */ hairLow: number;
   /** How much of the forearms / shins is clothes and not skin. null: not seen. */ forearms: number | null; shins: number | null;
+  /** The same of the lower half of the upper arms: a t-shirt's sleeve ends before it, one that is pushed up does not. */ elbows: number | null;
   /** Is the top of the head in the picture? */ crown: boolean;
   /** Are the legs in the picture at all? */ legs: boolean;
   /** null: the arms or the chest are not seen well enough to say. */ layers: Layers | null;
@@ -101,14 +103,16 @@ const mix = (a: Spot, b: Spot, t: number): Spot => ({ x: a.x + (b.x - a.x) * t, 
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Looks across the chest, row by row, for cloth unlike the sleeves' with the sleeves' cloth on both sides. */
-function layersOf(W: Area, arms: number[], neck: Spot, hips: Spot, across: number): Layers | null {
+function layersOf(W: Area, arms: number[], neck: Spot, hips: Spot, across: number, low: number): Layers | null {
   if (arms.length < 30) return null;
-  const COLUMNS = 40, SEEN = 12, LEAST = 3, BESIDE = 7, torso = Math.max(1, apart(neck, hips)), deep = Math.min(torso, 1.5 * across) / torso; // the hips may be a guess, far below
-  const rows = Array.from({ length: 18 }, (_, i) => Array.from({ length: COLUMNS + 1 }, (_, c) => {
-    const p = mix(neck, hips, (0.2 + i * 0.03) * deep), x = Math.round(p.x + (c / COLUMNS - 0.5) * across), y = Math.round(p.y);
+  // 40 columns from shoulder to shoulder and 7 beyond each: of somebody turned to one side, one edge of the jacket is out there.
+  const COLUMNS = 40, MORE = 7, SEEN = 12, LEAST = 3, BESIDE = 7, torso = Math.max(1, apart(neck, hips)), deep = Math.min(torso, 1.5 * across) / torso; // the hips may be a guess, far below
+  const end = clamp((low - neck.y) / Math.max(1, hips.y - neck.y) / deep, 0, 0.71), start = Math.min(0.2, end * 0.4); // close to the camera only the top of the chest is in the picture
+  const rows = Array.from({ length: 18 }, (_, i) => Array.from({ length: COLUMNS + 2 * MORE + 1 }, (_, c) => {
+    const p = mix(neck, hips, (start + (i / 17) * (end - start)) * deep), x = Math.round(p.x + ((c - MORE) / COLUMNS - 0.5) * across), y = Math.round(p.y);
     return x < 0 || y < 0 || x >= SIDE || y >= SIDE ? -1 : W.only([y * SIDE + x], PART.clothes)[0] ?? -1;
   }));
-  const sleeve = Area.typical(arms.map((i) => W.lab(i))), chest = rows.flatMap((r) => r.slice(10, 31)).filter((i) => i >= 0).map((i) => W.lab(i));
+  const sleeve = Area.typical(arms.map((i) => W.lab(i))), chest = rows.flatMap((r) => r.slice(MORE + 10, MORE + 31)).filter((i) => i >= 0).map((i) => W.lab(i));
   if (chest.length < 60) return null;
   const other = Area.typical(chest.sort((a, b) => unlike(b, sleeve) - unlike(a, sleeve)).slice(0, Math.ceil(chest.length * 0.35)));
   const widths: number[] = [], inner: number[] = [], outer = [...arms];
@@ -118,11 +122,11 @@ function layersOf(W: Area, arms: number[], neck: Spot, hips: Spot, across: numbe
     seen++;
     const is = row.map((i) => (i < 0 ? null : unlike(W.lab(i), other) < unlike(W.lab(i), sleeve) ? 'other' : 'sleeve'));
     let from = 0, to = 0; // the longest stretch of the other cloth that starts near the middle
-    for (let c = 8; c < 33; c++) {
+    for (let c = MORE + 6; c < MORE + 35; c++) {
       if (is[c] !== 'other') continue;
       let low = c, high = c;
       while (low > 0 && is[low - 1] === 'other') low--;
-      while (high <= COLUMNS && (is[high] === 'other' || is[high + 1] === 'other')) high++; // a thread between is no end
+      while (high < row.length && (is[high] === 'other' || is[high + 1] === 'other')) high++; // a thread between is no end
       if (high - low > to - from) [from, to] = [low, high];
       c = high;
     }
@@ -132,8 +136,8 @@ function layersOf(W: Area, arms: number[], neck: Spot, hips: Spot, across: numbe
     row.forEach((i, c) => { if (is[c] === 'sleeve') outer.push(i); else if (c >= from && c < to && i >= 0) inner.push(i); });
   }
   const of = { inner: W.vote(inner, CLOTHES, 1), outer: W.vote(outer, CLOTHES, 1) };
-  if (!of.inner || !of.outer) return { apart: 0, rows: 0, uneven: 0, inner: { hex: '#000000', share: 0 }, outer: { hex: '#000000', share: 0 } };
-  return { apart: unlike(sleeve, other), rows: widths.length / seen, uneven: Math.max(...widths) - Math.min(...widths), inner: of.inner, outer: of.outer };
+  if (!of.inner || !of.outer) return { apart: 0, rows: 0, uneven: 0, wide: 0, inner: { hex: '#000000', share: 0 }, outer: { hex: '#000000', share: 0 } };
+  return { apart: unlike(sleeve, other), rows: widths.length / seen, uneven: Math.max(...widths) - Math.min(...widths), wide: median(widths), inner: of.inner, outer: of.outer };
 }
 
 export function measure(whole: Patch, head: Patch, close: Record<Part, Float32Array>, body: Body, width: number, height: number): Measures {
@@ -183,8 +187,8 @@ export function measure(whole: Patch, head: Patch, close: Record<Part, Float32Ar
   return {
     words, kinds, onHead: share(PART.worn, above), onEyes: share(PART.worn, eyes),
     hairLow: hair.filter((i) => i > (nose.y + 0.15 * u) * SIDE).length / (u * u),
-    forearms: cover([['leftElbow', 'leftHand'], ['rightElbow', 'rightHand']], 0.15, 0.6), shins: cover([['leftKnee', 'leftFoot'], ['rightKnee', 'rightFoot']], 0.15, 0.6),
-    crown: spot(body, 'nose', width, height).y > 0.85 * headOf(body, width, height).unit, legs: hipsSeen(body), layers: layersOf(W, arms, neck, hips, across),
+    forearms: cover([['leftElbow', 'leftHand'], ['rightElbow', 'rightHand']], 0.15, 0.6), elbows: cover([['leftShoulder', 'leftElbow'], ['rightShoulder', 'rightElbow']], 0.6, 0.9), shins: cover([['leftKnee', 'leftFoot'], ['rightKnee', 'rightFoot']], 0.15, 0.6),
+    crown: spot(body, 'nose', width, height).y > 0.85 * headOf(body, width, height).unit, legs: hipsSeen(body), layers: layersOf(W, arms, neck, hips, across, W.to({ x: 0, y: height }).y - 1),
     trunk: runs.length < 5 || !hipsSeen(body) ? null : median(runs),
     skin: H.middle(face, 150), hair: H.middle(hair, 150), hat: H.vote(H.only(above, PART.worn), CLOTHES, 200),
     beard: H.dark(H.box(nose.x - 0.3 * u, nose.y + 0.12 * u, nose.x + 0.3 * u, nose.y + 0.6 * u), 150),

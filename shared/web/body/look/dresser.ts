@@ -5,7 +5,7 @@
  *   const dresser = new Dresser((lane, look) => view.setLook(lane, look ?? plain));   null: somebody new
  *   dresser.update(now, tracker.bodies, tracker.video)      every tick, seconds
  */
-import type { Body } from '../contract.ts';
+import { SURE, type Body } from '../contract.ts';
 import { PLAIN, type Look } from '../look.ts';
 import type { Answer } from './decide.ts';
 import { LookFinder, settle } from './find.ts';
@@ -16,6 +16,7 @@ const ENOUGH = 5;        // and then it is done: clothes that keep changing are 
 const GONE = 3;          // seconds away until somebody is forgotten
 const IDLE = 15;         // seconds with nobody to look at until the models' memory is given back
 const PATIENCE = 20;     // seconds of `looking` at most: somebody who cannot be read plays in plain clothes
+const COVERED = 6;       // seconds to wait at most for somebody to take a hand off their face
 const RETRY = 0.4;       // seconds after a moment that was no good
 
 interface Seat { since: number; seen: number; tried: number; answers: Answer[]; visit: number; fixed: Partial<Look>; worn?: string }
@@ -37,8 +38,14 @@ export class Dresser {
     this.finder = finder;
   }
 
-  /** Look at everybody again: somebody put a hat on. */
-  again(): void { for (const s of this.seats) { s.answers = []; s.visit++; s.since = this.now; } }
+  /** Look at everybody again: somebody put a hat on. Or at one lane only, as if they had just come in, in `wait` seconds. */
+  again(lane?: number, wait = 0): void {
+    this.seats.forEach((s, i) => {
+      if (lane !== undefined && i !== lane) return;
+      Object.assign(s, { answers: [], visit: s.visit + 1, since: this.now + wait });
+      if (i === lane) s.fixed = {};
+    });
+  }
 
   /** Is it still finding out what this one looks like? Then show that, and not a stranger's clothes. */
   looking(lane: number): boolean {
@@ -84,7 +91,7 @@ export class Dresser {
     });
     if (this.busy || this.broken || now < this.next) return;
     // One at a time, in turns: somebody who stands badly must not keep the others waiting.
-    const lane = bodies.map((b, i) => i).filter((i) => bodies[i] && now - this.seats[i].since >= STILL && this.seats[i].answers.length < ENOUGH)
+    const lane = bodies.map((b, i) => i).filter((i) => bodies[i] && now - this.seats[i].since >= (covered(bodies[i]!) ? COVERED : STILL) && this.seats[i].answers.length < ENOUGH)
       .sort((a, b) => this.seats[a].tried - this.seats[b].tried)[0];
     if (lane === undefined) {
       if (this.open && now - this.used > IDLE) { this.finder.close(); this.open = false; }
@@ -107,6 +114,12 @@ export class Dresser {
       console.warn(`dresser: ${e.message}`);
     });
   }
+}
+
+/** A hand before the face, or a chin in it: hides the beard, and a sleeve too. */
+function covered({ nose, leftShoulder: a, rightShoulder: b, leftHand, rightHand }: Body): boolean {
+  const WIDE = 16 / 9, far = (p: Body['nose'], q: Body['nose']) => Math.hypot((p.x - q.x) * WIDE, p.y - q.y);
+  return [leftHand, rightHand].some((h) => h.sure >= SURE && far(h, nose) < 0.75 * far(a, b));
 }
 
 /** All answers together over a plain person: what nobody was sure of stays plain. */

@@ -8,6 +8,7 @@
  * There is one tracker per lane: MediaPipe asked for three people in one picture finds only the biggest.
  */
 import type { FaceSeen } from './face.ts';
+import type { HandsSeen, Side } from './hand.ts';
 import { headOf, type Head } from './head.ts';
 
 export const JOINTS = [
@@ -31,8 +32,8 @@ export const BONES: readonly [JointName, JointName][] = [
 
 /** `sure` 0..1: how sure the tracker is that the joint is in the picture and not hidden. */
 export interface Joint { x: number; y: number; sure: number }
-/** `head`, `face`: only when they are seen. */
-export type Body = Record<JointName, Joint> & { head?: Head; face?: FaceSeen };
+/** `head`, `face`, `hands`: only when they are seen. */
+export type Body = Record<JointName, Joint> & { head?: Head; face?: FaceSeen; hands?: HandsSeen };
 /** Below this a joint is a guess: do not draw it or act on it. */
 export const SURE = 0.5;
 
@@ -74,6 +75,30 @@ export function faceBox(marks: readonly { x: number; y: number; visibility?: num
   const head = Math.max(far(earL, earR), far(a, b) * 0.38); // from the side the ears are close together
   if (head < FACE_LEAST) return null;
   return { x: slice.x + ((nose.x + earL.x + earR.x) / 3) * slice.width, y: (nose.y + earL.y + earR.y) / 3, size: head * 2.4 };
+}
+
+/** A square round a hand, in the camera's own picture. `angle`: which way the hand points, 0 up, in radians clockwise. */
+export interface HandBox extends Box { angle: number }
+export type HandBoxes = Record<Side, HandBox | null>;
+/** Between the shoulders, in pixels of the camera: about twice as long as the hand. With less it is a blot. */
+const HAND_LEAST = 45;
+/** Where to look for the hands of the same landmarks as in `toBody`: just past the wrists, as wide as the shoulders. null: hidden or out of the picture. */
+export function handBoxes(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number, over: number, width: number, height: number): HandBoxes {
+  const slice = sliceOf(lane, lanes, 1, over), at = (i: number) => ({ x: (slice.x + marks[i].x * slice.width) * width, y: marks[i].y * height }), sure = (...n: number[]) => n.every((i) => (marks[i].visibility ?? 0) >= SURE);
+  const [a, b, c, d] = [11, 12, 23, 24].map(at);
+  // Somebody seen from the side has narrow shoulders and hands as big as ever.
+  const wide = Math.max(Math.hypot(a.x - b.x, a.y - b.y), sure(23, 24) ? 0.62 * Math.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2) : 0);
+  const box = (elbow: number, wrist: number, little: number, index: number): HandBox | null => {
+    if (wide < HAND_LEAST || !sure(11, 12, elbow, wrist)) return null;
+    const e = at(elbow), w = at(wrist), p = at(little), i = at(index);
+    // Half the way of the forearm and half that of the knuckles: each is noisy, or short, when it points at the camera.
+    const arm = { x: w.x - e.x, y: w.y - e.y }, palm = { x: (2 * i.x + p.x) / 3 - w.x, y: (2 * i.y + p.y) / 3 - w.y };
+    const m = Math.hypot(arm.x, arm.y), n = Math.hypot(palm.x, palm.y) || 1, trust = m > 0.3 * wide ? 1 / m : 0;
+    const way = Math.atan2(palm.y / n + arm.y * trust, palm.x / n + arm.x * trust);
+    const x = (w.x + Math.cos(way) * 0.275 * wide) / width, y = (w.y + Math.sin(way) * 0.275 * wide) / height;
+    return x < 0 || x > 1 || y < 0 || y > 1 ? null : { x, y, size: wide, angle: way + Math.PI / 2 };
+  };
+  return { left: box(13, 15, 17, 19), right: box(14, 16, 18, 20) };
 }
 
 /** Closer than this (in torso lengths, middle to middle) two bodies are one person seen from two lanes. */
