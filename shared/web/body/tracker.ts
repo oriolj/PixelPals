@@ -41,6 +41,7 @@ export class BodyTracker {
     for (const worker of this.workers) worker.terminate();
     this.bodies = Array.from({ length: lanes }, () => null);
     this.busy = lanes;
+    this.round = { at: 0, bodies: [], tookMs: 0 }; // a half answered picture of the old lanes
     this.workers = this.bodies.map((_, lane) => {
       const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.hear(lane, data);
@@ -97,9 +98,9 @@ export class BodyTracker {
     if (this.busy) return;
     const { at, bodies, tookMs } = this.round;
     this.round = { at: 0, bodies: [], tookMs: 0 };
-    this.next();
+    if (bodies.length) this.bodies = oneLaneEach(bodies, this.bodies, this.video.videoWidth / this.video.videoHeight);
+    this.next(); // it needs to know who is where
     if (!bodies.length) return; // that was the loading
-    this.bodies = oneLaneEach(bodies, this.bodies.map((b) => !!b), this.video.videoWidth / this.video.videoHeight);
     this.onTracked({ bodies: this.bodies, capturedAt: at, doneAt: performance.now(), tookMs });
   }
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Body } from '../contract.ts';
-import { HIPS, Puppet } from '../puppet.ts';
+import { HIPS, Puppet, TOY_LEGS } from '../puppet.ts';
 import { scriptedBody, type Puppeteer } from '../scripted.ts';
 
 const FPS = 25;
@@ -43,7 +43,7 @@ it('stands with feet on the ground, also when the legs cannot be seen', () => {
   for (const poses of [play(2, () => ({})), play(2, () => ({}), desk)]) {
     const { joints } = poses.at(-1)!;
     expect(joints.leftFoot.y).toBeLessThan(0.1);
-    expect(joints.leftHip.y).toBeCloseTo(HIPS, 1);
+    expect(joints.leftHip.y).toBeCloseTo(HIPS * TOY_LEGS, 1);
   }
 });
 
@@ -52,6 +52,21 @@ it('short legs stand on the ground too, and lift off it in a jump', () => {
   const poses = play(2, (t) => ({ lift: hop(t, 1) }), short);
   expect(poses[20].joints.leftFoot.y).toBeLessThan(0.05);
   expect(Math.max(...poses.map((p) => p.joints.leftFoot.y))).toBeGreaterThan(0.3);
+});
+
+it('a hand that is lost for a moment stays where it was', () => {
+  const puppet = new Puppet(0, 1), up = scriptedBody({ right: { x: 0.2, y: 1 } }, 0, 1), blurred = { ...up, rightHand: { x: 0, y: 0, sure: 0.1 } };
+  const high = puppet.update(up, 0)!.joints.rightHand.y;
+  expect(puppet.update({ ...blurred }, 0.04)!.joints.rightHand.y).toBeCloseTo(high);
+  for (let t = 0.3; t < 2; t += 0.04) puppet.update({ ...blurred }, t);
+  expect(puppet.update({ ...blurred }, 2)!.joints.rightHand.y).toBeLessThan(high - 1);
+});
+
+it('somebody the camera lost is still there, but does not count', () => {
+  const puppet = new Puppet(0, 1);
+  expect(puppet.update(scriptedBody({}, 0, 1), 0)!.seen).toBe(true);
+  expect(puppet.update(null, 0.1)!.seen).toBe(true);
+  expect(puppet.update(null, 0.4)!.seen).toBe(false);
 });
 
 it('forgives a short loss, forgets a long one, and says a jump once', () => {

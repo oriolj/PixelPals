@@ -1,206 +1,186 @@
-/** Puppets on their islands, bubbles and stars. Reads the simulation, never changes it. */
+/** Avatars on their islands, bubbles, stars and sparkles. Reads the simulation, never changes it. */
 import * as THREE from 'three';
-import { BONES, JOINTS, type JointName } from '../../../contract.ts';
-import { LANE_COLORS as COLORS } from '../../../picture.ts';
+import { createAvatar, type Avatar } from '../../../avatar.ts';
+import { JOINTS, type JointName } from '../../../contract.ts';
+import type { Look } from '../../../look.ts';
+import { LANE_COLORS } from '../../../picture.ts';
 import type { Point } from '../../../puppet.ts';
+import { createScene } from './scene.ts';
 import { LANE, TOP, laneX, type Event, type State } from './sim.ts';
 
-const MAX_BUBBLES = 48, MAX_SPARKS = 400;
-const FOLLOW = 30; // how fast a puppet closes in on the newest skeleton, per second: hides the 25/s steps
+const MAX_BUBBLES = 48, MAX_SPARKS = 420, MAX_RINGS = 24;
+/** Never draw more than this, whatever the screen: a sharper picture costs skeletons, and the game's own speed does not show it. */
+const MAX_PIXELS = Number(new URLSearchParams(location.search).get('pixels')) || 1600 * 900;
+const FOLLOW = 30; // how fast an avatar closes in on the newest skeleton, per second: hides the 25/s steps
 
-interface Limb { mesh: THREE.Mesh; a: JointName; b: JointName }
-interface Doll { root: THREE.Group; island: THREE.Mesh; limbs: Limb[]; balls: Map<JointName, THREE.Mesh>; head: THREE.Group; body: THREE.Mesh; wand: THREE.Group; at: Record<JointName, Point> | null; ring: THREE.Mesh; ringAge: number }
+interface Doll { avatar: Avatar; wand: THREE.Group; at: Record<JointName, Point> | null; wave: THREE.Mesh; waveAge: number; joy: number }
+const matrix = new THREE.Matrix4(), spot = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), color = new THREE.Color(), Z = new THREE.Vector3(0, 0, 1);
 
-const UP = new THREE.Vector3(0, 1, 0), from = new THREE.Vector3(), to = new THREE.Vector3(), matrix = new THREE.Matrix4(), color = new THREE.Color();
-
-/** See-through in the middle, bright at the rim: one cheap shader instead of refraction. */
-const bubbleMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false,
-  vertexShader: `varying vec3 n; varying vec3 v; varying vec3 c;
-    void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.); v = normalize(-p.xyz);
-      n = normalize(normalMatrix * mat3(instanceMatrix) * normal); c = instanceColor; gl_Position = projectionMatrix * p; }`,
-  fragmentShader: `varying vec3 n; varying vec3 v; varying vec3 c;
-    void main() { float rim = pow(1. - max(dot(n, v), 0.), 1.6); float shine = smoothstep(.93, .97, dot(n, normalize(vec3(-.5, .6, .7))));
-      gl_FragColor = vec4(mix(c, vec3(1.), rim * .3 + shine), .42 + rim * .55 + shine);
+/** Soap: clear in the middle, rainbow at the rim, a window's reflection and a second one below. No refraction: cheap. */
+const soap = (time: { value: number }) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { time },
+  vertexShader: `varying vec3 n; varying vec3 v; varying vec3 c; varying vec3 o; uniform float time;
+    void main() { o = position; vec3 q = position * (1. + .025 * sin(time * 5. + position.y * 4. + instanceMatrix[3].x * 3.) + .02 * sin(time * 3.7 + position.x * 5.));
+      vec4 p = modelViewMatrix * instanceMatrix * vec4(q, 1.); v = normalize(-p.xyz); n = normalize(normalMatrix * mat3(instanceMatrix) * normal);
+      c = instanceColor; gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `varying vec3 n; varying vec3 v; varying vec3 c; varying vec3 o; uniform float time;
+    void main() { float f = 1. - max(dot(n, v), 0.), rim = pow(f, 2.2);
+      vec3 film = .5 + .5 * cos(6.283 * (f * 1.15 + o.y * .22 + .08 * sin(o.x * 4. + time) + vec3(0., .33, .67)));
+      vec2 w = (n.xy - vec2(-.42, .48)) * mat2(.8, -.6, .6, .8);
+      float shine = smoothstep(.2, .15, abs(w.x)) * smoothstep(.12, .08, abs(w.y)) + smoothstep(.09, .03, length(n.xy - vec2(.45, -.5))) * .7;
+      vec3 k = mix(mix(c, film, .45), vec3(1.), rim * .35 + shine);
+      gl_FragColor = vec4(k, clamp(.2 + rim * .75 + shine * .9, 0., 1.));
       #include <colorspace_fragment>
     }`,
 });
 
+function starShape(points = 5, inner = 0.5): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  for (let i = 0; i < points * 2; i++) { const r = i % 2 ? inner : 1, t = (i / points) * Math.PI + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(t) * r, Math.sin(t) * r); }
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: 0.25, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 3 }).center();
+}
+
 export function createView(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
   renderer.shadowMap.enabled = true;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 16 / 9, 1, 100);
-  scene.background = new THREE.Color('#8fd6f7');
-  scene.fog = new THREE.Fog('#8fd6f7', 24, 60);
-  const sun = new THREE.DirectionalLight('#fff3d6', 2.6);
-  sun.position.set(-5, 12, 9);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -4 });
-  scene.add(sun, new THREE.HemisphereLight('#dff4ff', '#6fae6a', 1.7));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 16 / 9, 1, 200), place = createScene(scene, renderer), time = { value: 0 };
 
-  const sphere = new THREE.SphereGeometry(1, 20, 14), tube = new THREE.CylinderGeometry(1, 1, 1, 12);
-  const mat = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
-  const mesh = (g: THREE.BufferGeometry, m: THREE.Material, scale = 1) => { const o = new THREE.Mesh(g, m); o.scale.setScalar(scale); o.castShadow = true; return o; };
+  const ball = new THREE.SphereGeometry(1, 32, 22), dot = new THREE.IcosahedronGeometry(1, 1);
+  const bubbles = new THREE.InstancedMesh(ball, soap(time), MAX_BUBBLES), giant = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 48, 32), soap(time), 1);
+  const sparks = new THREE.InstancedMesh(dot, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_SPARKS);
+  const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.035, 6, 36), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, toneMapped: false }), MAX_RINGS);
+  for (const m of [bubbles, giant, sparks, rings]) { m.setColorAt(0, color.set('#ff9ede')); m.frustumCulled = false; }
+  const star = starShape(), gold = new THREE.MeshStandardMaterial({ color: '#ffd23e', emissive: '#ff9d00', emissiveIntensity: 0.55, roughness: 0.35 });
+  const stars = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(star, gold); m.scale.setScalar(0.24); scene.add(m); return m; });
+  scene.add(bubbles, giant, sparks, rings);
+  const live: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; hue: number }[] = [];
+  const pops: { x: number; y: number; r: number; age: number; hue: number }[] = [];
 
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(60, 40), mat('#4fb7e8'));
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.y = -1.2;
-  scene.add(sea);
-  for (let i = 0; i < 9; i++) {
-    const cloud = mesh(sphere, new THREE.MeshBasicMaterial({ color: '#f4fbff' }));
-    cloud.scale.set(3 + (i % 3), 1.1, 1.4);
-    cloud.position.set((i - 4) * 6, 5 + ((i * 7) % 5), -20 - (i % 4) * 3);
-    cloud.castShadow = false;
-    scene.add(cloud);
-  }
-
-  const bubbles = new THREE.InstancedMesh(sphere, bubbleMaterial(), MAX_BUBBLES);
-  bubbles.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_BUBBLES * 3), 3);
-  const sparks = new THREE.InstancedMesh(sphere, new THREE.MeshBasicMaterial(), MAX_SPARKS);
-  sparks.setColorAt(0, color);
-  bubbles.frustumCulled = sparks.frustumCulled = false;
-  const giant = new THREE.InstancedMesh(sphere, bubbleMaterial(), 1);
-  giant.setColorAt(0, color.set('#ff8ad8'));
-  const stars = Array.from({ length: 16 }, () => { const m = mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: '#fff27a' })); m.castShadow = false; scene.add(m); return m; });
-  scene.add(bubbles, sparks, giant);
-  const live: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; size: number; hue: number }[] = [];
-
-  let dolls: Doll[] = [];
+  let dolls: Doll[] = [], looks: Look[] = [];
   function makeDoll(lane: number, lanes: number): Doll {
-    const root = new THREE.Group(), skin = mat('#ffd9b8'), cloth = mat(COLORS[lane]), dark = mat('#2b2f45');
-    const island = mesh(new THREE.CylinderGeometry(1.75, 1.5, 0.5, 40), mat(COLORS[lane]));
-    island.position.set(laneX(lane, lanes), -0.3, 0);
-    island.receiveShadow = true;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 8, 48), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(laneX(lane, lanes), 0.05, 0);
-    const limbs = BONES.filter(([a, b]) => !(a.endsWith('Shoulder') && b.endsWith('Hip')) && !(a.endsWith('Shoulder') && b.endsWith('Shoulder')) && !(a.endsWith('Hip') && b.endsWith('Hip')))
-      .map(([a, b]) => { const m = mesh(tube, /Hip|Knee/.test(a) ? dark : cloth); root.add(m); return { mesh: m, a, b }; });
-    const balls = new Map<JointName, THREE.Mesh>();
-    for (const n of JOINTS) {
-      if (n === 'nose' || n.endsWith('Hip')) continue;
-      const m = mesh(sphere, n.endsWith('Hand') ? skin : /Knee|Foot/.test(n) ? dark : cloth, n.endsWith('Hand') ? 0.21 : n.endsWith('Foot') ? 0.2 : 0.14);
-      balls.set(n, m);
-      root.add(m);
-    }
-    const body = mesh(new THREE.CapsuleGeometry(0.36, 0.55, 6, 16), cloth);
-    const head = new THREE.Group();
-    head.add(mesh(sphere, skin, 0.4));
-    for (const s of [-1, 1]) { const eye = mesh(sphere, dark, 0.055); eye.position.set(s * 0.14, 0.05, 0.38); head.add(eye); }
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 16, Math.PI), dark);
-    smile.position.set(0, -0.08, 0.37);
-    smile.rotation.z = Math.PI;
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 20, 10, 0, 7, 0, 1.35), cloth);
-    head.add(smile, cap);
-    const wand = new THREE.Group(), stick = mesh(tube, mat('#ffffff')), tip = mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#fff27a' }));
-    stick.scale.set(0.045, 0.55, 0.045);
+    const avatar = createAvatar(looks[lane], LANE_COLORS[lane]), wand = new THREE.Group();
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.4 })), tip = new THREE.Mesh(star, gold);
     stick.position.y = 0.3;
-    tip.position.y = 0.62;
+    tip.position.y = 0.72;
+    tip.scale.setScalar(0.17);
     wand.add(stick, tip);
-    root.add(body, head, wand);
-    scene.add(root, island, ring);
-    return { root, island, limbs, balls, head, body, wand, at: null, ring, ringAge: 9 };
+    const wave = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 8, 56), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false }));
+    wave.rotation.x = -Math.PI / 2;
+    wave.position.set(laneX(lane, lanes), 0.08, 0);
+    scene.add(avatar.object, wand, wave);
+    return { avatar, wand, at: null, wave, waveAge: 9, joy: 0 };
   }
-  function setLanes(lanes: number) {
-    for (const d of dolls) scene.remove(d.root, d.island, d.ring);
+  function setLanes(lanes: number, who: Look[]) {
+    for (const d of dolls) scene.remove(d.avatar.object, d.wand, d.wave);
+    looks = who;
     dolls = Array.from({ length: lanes }, (_, i) => makeDoll(i, lanes));
+    place.setLanes(lanes);
     frame();
   }
 
-  let width = 1280, height = 720, ratio = 1;
+  let width = 1280, height = 720, ratio = 1, away = 14, strain = 0, shadows = true;
   function frame() {
-    renderer.setPixelRatio(ratio);
+    place.sun.castShadow = shadows && strain < 2;
+    renderer.setPixelRatio(ratio * [1, 0.8, 0.8, 0.6][strain] * Math.min(1, Math.sqrt(MAX_PIXELS / Math.max(1, width * height))));
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(1, height);
     const half = Math.tan((camera.fov * Math.PI) / 360), wide = (dolls.length * LANE + 0.8) / 2 / camera.aspect;
-    camera.position.set(0, 3.1, Math.max(3.6, wide) / half + 0.6);
-    camera.lookAt(0, 2.55, 0);
+    away = Math.max(3.35, wide) / half + 0.6;
     camera.updateProjectionMatrix();
   }
 
-  const burst = (x: number, y: number, hue: number, count: number, speed: number, size: number) => {
+  const burst = (x: number, y: number, hue: number, count: number, speed: number, size: number, life = 0.9) => {
     for (let i = 0; i < count; i++) {
       if (live.length >= MAX_SPARKS) live.shift();
-      const a = Math.random() * 2 * Math.PI, v = speed * (0.4 + Math.random() * 0.6);
-      live.push({ x, y, z: 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1, vz: (Math.random() - 0.3) * v, age: 0, size: size * (0.5 + Math.random()), hue: hue + Math.random() * 0.15 });
+      const t = Math.random() * 2 * Math.PI, v = speed * (0.4 + Math.random() * 0.6);
+      live.push({ x, y, z: 0.2, vx: Math.cos(t) * v, vy: Math.sin(t) * v + 1, vz: (Math.random() - 0.3) * v, age: 0, life: life * (0.7 + Math.random() * 0.6), size: size * (0.5 + Math.random()), hue: hue + Math.random() * 0.15 });
     }
   };
-  function between(m: THREE.Mesh, a: Point, b: Point, x0: number, thick: number) {
-    from.set(x0 + a.x, a.y, 0); to.set(x0 + b.x, b.y, 0);
-    m.position.copy(from).add(to).multiplyScalar(0.5);
-    const long = Math.max(0.01, from.distanceTo(to));
-    m.quaternion.setFromUnitVectors(UP, to.sub(from).divideScalar(long));
-    m.scale.set(thick, long, thick);
-  }
 
   return {
     setLanes,
+    setLook(lane: number, look: Look) { looks[lane] = look; dolls[lane]?.avatar.setLook(look); const p = dolls[lane]?.avatar.object; if (p) burst(laneX(lane, dolls.length), 2.6, Math.random(), 40, 4, 0.07); },
     resize(w: number, h: number) { width = w; height = h; frame(); },
-    setQuality(pixelRatio: number, shadows: boolean) { ratio = pixelRatio; renderer.shadowMap.enabled = shadows; sun.castShadow = shadows; frame(); },
+    setQuality(pixelRatio: number, withShadows: boolean) { ratio = pixelRatio; shadows = withShadows; frame(); },
+    /** The trackers are late: draw less, so that they get more of the GPU. False when there is nothing left to give. */
+    giveWay(): boolean { if (strain >= 3) return false; strain++; frame(); return true; },
+    get strain() { return strain; },
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     /** `tilt`: how each lane's Wii Remote is rolled, radians. */
     render(state: State, events: readonly Event[], tilt: readonly number[], dt: number) {
+      time.value = state.time;
       for (const e of events) {
-        if (e.type === 'pop') burst(e.x, e.y, e.hue, 14, 3.2, e.r * 0.22);
-        else if (e.type === 'giant') burst(e.x, e.y, Math.random(), 160, 8, 0.14);
-        else if (e.type === 'arrive') burst(e.x, 1, 0.15, 24, 4, 0.08);
-        else if (e.type === 'jump') { dolls[e.lane].ringAge = 0; dolls[e.lane].ring.position.x = e.x; }
+        if (e.type === 'pop') {
+          burst(e.x, e.y, e.hue, 12, 3, e.r * 0.2);
+          if (pops.length >= MAX_RINGS) pops.shift();
+          pops.push({ x: e.x, y: e.y, r: e.r, age: 0, hue: e.hue });
+          dolls[e.lane].joy = 1;
+        } else if (e.type === 'giant') { for (let i = 0; i < 5; i++) burst(e.x, e.y, i / 5, 50, 9, 0.12, 1.8); for (const d of dolls) d.joy = 3; }
+        else if (e.type === 'arrive') burst(e.x, 1, 0.12, 30, 4, 0.08);
+        else if (e.type === 'jump') { dolls[e.lane].waveAge = 0; dolls[e.lane].wave.position.x = e.x; dolls[e.lane].joy = 1; }
       }
-      const near = 1 - Math.exp(-dt * FOLLOW);
+      const near = 1 - Math.exp(-dt * FOLLOW), first = dt === 0;
       state.players.forEach((p, lane) => {
         const d = dolls[lane], x0 = laneX(lane, state.players.length);
-        d.root.visible = !!p.pose;
-        (d.island.material as THREE.MeshStandardMaterial).emissive.set(COLORS[lane]).multiplyScalar(p.pose ? 0.15 : 0);
-        d.ringAge += dt;
-        d.ring.visible = d.ringAge < 0.5;
-        d.ring.scale.setScalar(0.5 + d.ringAge * 5);
-        (d.ring.material as THREE.MeshBasicMaterial).opacity = 1 - d.ringAge * 2;
+        d.avatar.object.visible = !!p.pose;
+        d.waveAge += dt;
+        d.wave.visible = d.waveAge < 0.5;
+        d.wave.scale.setScalar(0.5 + d.waveAge * 5);
+        (d.wave.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - d.waveAge * 2);
+        d.wand.visible = !!p.pose && p.wand !== null;
+        d.joy = Math.max(0, d.joy - dt * 1.4);
         if (!p.pose) { d.at = null; return; }
         const { joints } = p.pose;
         d.at ??= structuredClone(joints);
-        const at = d.at;
-        for (const n of JOINTS) { at[n].x += (joints[n].x - at[n].x) * near; at[n].y += (joints[n].y - at[n].y) * near; }
-        for (const l of d.limbs) between(l.mesh, at[l.a], at[l.b], x0, 0.13);
-        for (const [n, m] of d.balls) m.position.set(x0 + at[n].x, Math.max(n.endsWith('Foot') ? 0.15 : 0, at[n].y), n.endsWith('Foot') ? 0.08 : 0);
-        const mid = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-        const neck = mid(at.leftShoulder, at.rightShoulder), hips = mid(at.leftHip, at.rightHip);
-        between(d.body, neck, hips, x0, 1);
-        d.body.scale.set(1, 1, 0.8);
-        d.head.position.set(x0 + at.nose.x, Math.max(at.nose.y, neck.y + 0.35), 0);
-        d.head.rotation.z = -(at.nose.x - neck.x) * 0.6;
-        d.wand.visible = p.wand !== null;
-        if (p.wand) { d.wand.position.set(x0 + at[p.wand].x, at[p.wand].y, 0.15); d.wand.rotation.z = -tilt[lane]; }
+        for (const n of JOINTS) { d.at[n].x += (joints[n].x - d.at[n].x) * (first ? 1 : near); d.at[n].y += (joints[n].y - d.at[n].y) * (first ? 1 : near); }
+        d.avatar.update(d.at, x0, p.pose.handsUp ? 1 : Math.min(1, d.joy), dt);
+        if (p.wand) { d.wand.position.copy(d.avatar.hand(p.wand === 'leftHand' ? 'left' : 'right').position); d.wand.position.z += 0.08; d.wand.rotation.z = -tilt[lane]; }
       });
 
       let n = 0;
       for (const b of state.bubbles) {
         if (n >= MAX_BUBBLES) break;
-        const grow = Math.min(1, b.age / 0.35), r = b.r * grow * (1 + Math.sin(state.time * 6 + b.sway) * 0.03);
-        bubbles.setMatrixAt(n, matrix.makeScale(r, r, r).setPosition(b.x, b.y, 0.1));
-        bubbles.setColorAt(n++, color.setHSL(b.hue, 0.9, 0.6));
+        const u = Math.min(1, b.age / 0.35), r = b.r * u * (1 + Math.sin(u * Math.PI) * 0.25);
+        bubbles.setMatrixAt(n, matrix.makeScale(r, r, r).setPosition(b.x, b.y, 0.15));
+        bubbles.setColorAt(n++, color.setHSL(b.hue, 0.95, 0.66));
       }
       bubbles.count = n;
       bubbles.instanceMatrix.needsUpdate = bubbles.instanceColor!.needsUpdate = true;
-      const g = state.giant;
+      const g = state.giant, wobble = Math.sin(state.time * (8 + g * 20)) * 0.04 * g;
       giant.visible = g > 0.02;
-      const wobble = Math.sin(state.time * (8 + g * 20)) * 0.04 * g;
       giant.setMatrixAt(0, matrix.makeScale(g * 1.5 * (1 + wobble), g * 1.5 * (1 - wobble), g * 1.5).setPosition(0, TOP - 0.6, -0.8));
       giant.instanceMatrix.needsUpdate = true;
-      stars.forEach((m, i) => { const s = state.stars[i]; m.visible = !!s; if (s) { m.position.set(s.x, s.y, 0.2); m.rotation.set(s.age * 9, s.age * 7, 0); } });
-      for (const s of state.stars) if (dt && Math.random() < dt * 40) burst(s.x, s.y, 0.13, 1, 0.6, 0.06);
+      stars.forEach((m, i) => { const s = state.stars[i]; m.visible = !!s; if (s) { m.position.set(s.x, s.y, 0.3); m.rotation.set(0, s.age * 5, s.age * 7); } });
+      for (const s of state.stars) if (dt && Math.random() < dt * 45) burst(s.x, s.y, 0.1, 1, 0.6, 0.06);
+
+      n = 0;
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const p = pops[i];
+        if ((p.age += dt) > 0.28) { pops.splice(i, 1); continue; }
+        const u = p.age / 0.28, r = p.r * (1 + u * 0.9);
+        rings.setMatrixAt(n, matrix.compose(spot.set(p.x, p.y, 0.2), turn.setFromAxisAngle(Z, 0), size.set(r, r, 1 - u)));
+        rings.setColorAt(n++, color.setHSL(p.hue, 0.9, 0.75 + u * 0.2));
+      }
+      rings.count = n;
       n = 0;
       for (let i = live.length - 1; i >= 0; i--) {
         const s = live[i];
         s.age += dt; s.vy -= 6 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-        if (s.age > 0.9) { live.splice(i, 1); continue; }
-        const r = s.size * (1 - s.age / 0.9);
+        if (s.age > s.life) { live.splice(i, 1); continue; }
+        const r = s.size * (1 - s.age / s.life);
         sparks.setMatrixAt(n, matrix.makeScale(r, r, r).setPosition(s.x, s.y, s.z));
-        sparks.setColorAt(n++, color.setHSL(s.hue % 1, 0.95, 0.65));
+        sparks.setColorAt(n++, color.setHSL(((s.hue % 1) + 1) % 1, 0.95, 0.68));
       }
       sparks.count = n;
-      sparks.instanceMatrix.needsUpdate = true;
-      if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
+      for (const m of [sparks, rings]) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true;
+
+      place.update(dt);
+      // A breath of movement, so that the world has depth; too small to disturb the aim.
+      camera.position.set(Math.sin(state.time * 0.23) * 0.22, 3.25 + Math.sin(state.time * 0.31) * 0.06, away);
+      camera.lookAt(0, 2.5, 0);
       renderer.render(scene, camera);
     },
   };

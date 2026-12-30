@@ -15,6 +15,8 @@ export interface Pose {
   /** True for the one update in which a jump is noticed. */
   jumped: boolean;
   handsUp: boolean;
+  /** False while the camera has lost them for a moment: still drawn, but nothing they do counts. */
+  seen: boolean;
 }
 /** Hip height when standing, until the player's own legs have been seen (a child's are shorter for the torso). */
 export const HIPS = 1.85;
@@ -23,7 +25,11 @@ const STANDING: Record<JointName, [number, number]> = {
   leftHand: [-0.55, -0.1], rightHand: [0.55, -0.1], leftHip: [-0.2, 0], rightHip: [0.2, 0],
   leftKnee: [-0.22, -0.9], rightKnee: [0.22, -0.9], leftFoot: [-0.25, -HIPS], rightFoot: [0.25, -HIPS],
 };
+/** Legs are drawn this much shorter than they are: a toy's proportions, and the hands and the face get more of the screen. */
+export const TOY_LEGS = 0.78;
 const LOST_AFTER = 0.7;   // seconds without a body until the player is gone
+const UNSEEN = 0.2;       // and until what they do stops counting
+const HOLD = 0.25;        // a joint that is lost stays where it was this long, then goes back to standing
 const JUMP = 0.25;        // torsos up, within JUMP_TIME, make a jump
 const JUMP_TIME = 0.3;
 const LANDED = 0.12;
@@ -37,6 +43,7 @@ export class Puppet {
   private seenAt = -Infinity;
   private armed = true;
   private lately: { at: number; rise: number }[] = [];
+  private readonly sureAt: Partial<Record<JointName, number>> = {};
   private readonly rel = {} as Record<JointName, Point>;
   private pose: Pose | null = null;
   private readonly middle: number;
@@ -53,6 +60,7 @@ export class Puppet {
     if (body && body !== this.last && this.read(body, now)) this.seenAt = now;
     else if (this.pose) this.pose.jumped = false;
     this.last = body;
+    if (this.pose) this.pose.seen = now - this.seenAt <= UNSEEN;
     if (now - this.seenAt > LOST_AFTER) { this.pose = null; this.torso = 0; }
     return this.pose;
   }
@@ -96,16 +104,18 @@ export class Puppet {
       const rel = this.rel[n];
       if (body[n].sure >= SURE) {
         const p = at(body[n]);
+        this.sureAt[n] = now;
         rel.x = (p.x - hips.x) / t;
         rel.y = (hips.y - p.y) / t;
-      } else {
+      } else if (now - (this.sureAt[n] ?? -Infinity) > HOLD) {
         rel.x += (STANDING[n][0] - rel.x) * 0.15;
         rel.y += (STANDING[n][1] - rel.y) * 0.15;
       }
-      joints[n] = { x: x + rel.x, y: Math.max(0, this.legs + rise + rel.y) };
+      const y = rel.y < 0 && /Knee|Foot/.test(n) ? rel.y * TOY_LEGS : rel.y;
+      joints[n] = { x: x + rel.x, y: Math.max(0, this.legs * TOY_LEGS + rise + y) };
     }
     const handsUp = joints.leftHand.y > joints.nose.y && joints.rightHand.y > joints.nose.y;
-    this.pose = { joints, rise, jumped, handsUp };
+    this.pose = { joints, rise, jumped, handsUp, seen: true };
     return true;
   }
 }

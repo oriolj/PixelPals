@@ -7,7 +7,7 @@ export function botMove(state: State, lane: number, lanes: number, t: number): P
   if (t % 14 > 10.5) return { left: { x: -0.2, y: 0.95 }, right: { x: 0.2, y: 0.95 } };
   const lift = beat > 6 && beat < 6.45 ? 0.55 * Math.sin(((beat - 6) / 0.45) * Math.PI) : 0;
   const move: Puppeteer = { lift, step: Math.sin(t * 0.8 + lane) * 0.4 };
-  const x0 = laneX(lane, lanes) + move.step!, shoulders = 2.85;
+  const x0 = laneX(lane, lanes) + move.step!, shoulders = 2.44;
   for (const [side, at] of [['left', -0.35], ['right', 0.35]] as const) {
     const target = state.bubbles.filter((b) => b.lane === lane && Math.sign(b.x - x0) === Math.sign(at)).sort((a, b) => a.id - b.id)[0];
     if (!target) continue;

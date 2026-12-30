@@ -32,16 +32,27 @@ function person(x: number, sure = 0.9): Body {
   for (const name of JOINTS) body[name] = { x, y: name.endsWith('Shoulder') ? 0.3 : 0.55, sure };
   return body;
 }
-const lanesOf = (bodies: (Body | null)[], had: boolean[] = []) => oneLaneEach(bodies, had, 16 / 9).map((b) => !!b);
+const lanesOf = (bodies: (Body | null)[], before: (Body | null)[] = []) => oneLaneEach(bodies, before, 16 / 9).map((b) => !!b);
 
 it('somebody on the line is in one lane, and does not flicker between two', () => {
   expect(lanesOf([person(0.48), person(0.51)])).toEqual([true, false]);
   expect(lanesOf([null, person(0.46)])).toEqual([false, false]); // an empty lane that sees the neighbour's arm
-  expect(lanesOf([person(0.52), person(0.52)], [true, false])).toEqual([true, false]);
-  expect(lanesOf([person(0.56), person(0.56)], [true, false])).toEqual([true, false]);
-  expect(lanesOf([person(0.62), person(0.62)], [true, false])).toEqual([false, true]); // really gone over
+  expect(lanesOf([person(0.52), person(0.52)], [person(0.49), null])).toEqual([true, false]);
+  expect(lanesOf([person(0.56), person(0.56)], [person(0.55), null])).toEqual([true, false]);
+  expect(lanesOf([person(0.62), person(0.62)], [person(0.59), null])).toEqual([false, true]); // really gone over
   expect(lanesOf([null, person(0.6), person(0.63, 0.5)])).toEqual([false, true, false]);
-  expect(lanesOf([person(0.75), null], [true, false])).toEqual([false, false]); // a tracker that jumped to the neighbour
+  expect(lanesOf([person(0.75), null], [person(0.4), null])).toEqual([false, false]); // a tracker that jumped to the neighbour
+});
+
+it('a player who leaves does not take the neighbour along', () => {
+  // the first one walked off, and that tracker now sees the neighbour, who leans over the line
+  expect(lanesOf([person(0.45), person(0.45)], [person(0.2), person(0.47)])).toEqual([false, true]);
+});
+
+it('hips that are only guessed do not move somebody to another lane', () => {
+  const b = person(0.4);
+  b.leftHip = b.rightHip = { x: 0.9, y: 0.9, sure: 0.1 };
+  expect(lanesOf([b, null], [person(0.4), null])).toEqual([true, false]);
 });
 
 it('two people side by side stay two', () => {

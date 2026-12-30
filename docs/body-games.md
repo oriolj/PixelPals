@@ -70,6 +70,24 @@ The playground at 60 pictures/s, test clip as the camera, a window of 800x544 (s
   skeleton arrives, not at every picture. Good for finding your place in the lane; a game can show it only at the start.
 - So measure with a game drawing, always. The tables below are from before, with one worker and no game.
 
+### The playground's real scene, full screen
+
+Sky, sea, islands and detailed avatars instead of the first simple scene. Test clip, camera window on, 2560x1600 page.
+
+| Computer | Drawn at | 1 lane | 2 lanes | 3 lanes |
+|---|---|---|---|---|
+| Laptop, Intel Wildcat Lake, on battery | 2560x1600, first version | 23/s, 44 ms | 18/s, 63 ms | 11/s, 90 ms |
+| | **1600x1000 at most, sky painted once (in use)** | 26/s, 35 ms | 25/s, 37 ms | 17-20/s, 50-54 ms |
+| Mini PC, Radeon 780M, some other work running | the same | 30/s, 20 ms | 30/s, 26 ms | 29/s, 35 ms |
+
+- **The game showed 60 pictures/s in every one of these.** The game's speed says nothing about the trackers. The shared
+  `Quality` looks only at the game, so the playground also watches the skeletons' delay and draws less when they are late
+  (`lookAfterTrackers`). A body game needs that.
+- **Draw 1080p at most, whatever the screen** (Oriol, 2026-12-30: "1080p is more than enough"); the browser scales it up.
+- Few draw calls: `bake.ts` makes one mesh of parts that never move apart. The scene with two players went from 510 to 162.
+- On battery, runs minutes apart differed by more than two times (3 lanes, same build: 8 and 20/s). Compare only runs made one
+  after the other, and more than once.
+
 ### By number of lanes, one worker for all, no game
 
 | Computer | Lanes | Skeletons/s | Delay, median | Delay, worst | Work |
@@ -116,12 +134,50 @@ On the laptop. It is the choice that moved the numbers most.
 the longest gap per lane. For tools, `__mirror.report()` in the page's console returns the same numbers.
 
 **Not known yet**: how well it follows real 5-year-olds, jumping, crouching or turning round; loose clothes;
-evening light; the playground full screen; a real Wii Remote.
+evening light; a real Wii Remote; the laptop on mains power with the real scene.
+
+## Avatars
+
+- `look.ts` is what somebody looks like (skin, hair, hat, glasses, beard, clothes, build), plain data. `avatar.ts` draws a toy
+  person from it and moves it with the `Pose`. Balls and tubes from joint to joint: any pose stays in one piece, and noise in
+  the skeleton does not tear it. Until the camera reads the look (`look/`, in progress) it is random.
+- Look at a sheet of very different people before calling it done: noses that were fine on light skin came out black on dark
+  skin, and beards and hair need a shaped, thick edge or they look like a mask.
+- The lane's colour is on the wrists and the chest, because the clothes are the player's own.
+- A likeness must be kind: `build` is mild, and what the camera is not sure of is left out.
+
+## Hardware
+
+Keep this list: a row for every computer and camera the stack runs on, with what was measured on it.
+
+| Computer | CPU | GPU | Memory | Screen | Camera | Verdict |
+|---|---|---|---|---|---|---|
+| Dell XPS 13 (DX13260) | Intel Core 5 320, 6 cores | Intel Wildcat Lake, integrated | 16 GB | 2560x1600 | built in, 1080p | 1-2 players good, 3 playable, also on battery |
+| Minisforum EliteMini | AMD Ryzen 7 8845HS, 8 cores | Radeon 780M, integrated | 64 GB | 3840x2560 | none (test clip) | 3 players good (29/s, 35 ms), even with other work running |
+
+Both: Arch Linux, kernel 7.4, Mesa 26.3, Chromium 159. The numbers are in the tables above.
+
+**What to have.** Only the two computers above were measured: the rest is judgement from them, marked as such.
+
+| | Minimum | Recommended |
+|---|---|---|
+| Players | 2 | 3 (4 was never measured) |
+| GPU | integrated, like the Wildcat Lake one (measured) | Radeon 780M class or better (measured) |
+| CPU | 6 recent cores (measured; fewer not tried) | 8 cores (measured) |
+| Memory | 8 GB (judgement) | 16 GB (measured) |
+| Power | mains; on battery the game and the trackers share a small budget | mains, performance profile |
+| Drawn picture | 1600x900, scaled up | 1080p, never more |
+| Camera | 720p at 30/s that keeps its rate in the evening | 720p at 60/s over MJPEG, wide enough for everybody at 2.5 m (judgement) |
+| System | Linux, Chromium with GPU acceleration; `hid-wiimote` for the remotes | the same |
+
+A tracker that is good enough: 20 skeletons/s or more and under 60 ms. That line is a guess until children have played.
 
 ## Design rules so far
 
 - **Lanes.** Every player keeps to an equal vertical slice. Somebody on the line between two is seen by both
-  trackers; `oneLaneEach` leaves that person in one lane, but half a body is tracked badly. Show the lanes in the game's world (a platform, a boat, a spotlight), never as a line to obey.
+  trackers; `oneLaneEach` leaves that person in one lane. **The line is soft**: a lane that has a player looks half a lane
+  past its lines, so an arm or a step may cross; an empty lane looks only between its own, or it would find the neighbour;
+  and a body belongs to the lane its middle is in, with 0.2 lane of slack for the lane that already had it. Show the lanes in the game's world (a platform, a boat, a spotlight), never as a line to obey.
 - **Forgiving targets.** With camera, tracking and screen the reaction is late: big targets, a wide time
   window, no rhythm game that needs exact beats from the body. Exact timing goes on a Wii Remote button.
 - **Measure in body units.** `Puppet` divides by the player's own size (shoulder to hip), so that a 5-year-old and an
@@ -146,8 +202,8 @@ evening light; the playground full screen; a real Wii Remote.
 - With `new Wiimotes(players)` a remote is also a normal device, `wii:<n>`, that takes a seat in any web game:
   d-pad or nunchuk to move, A, B, Plus = Start, Minus + Plus held = leave.
 - Division of work: the camera knows WHERE the hands are, the remote knows WHEN (buttons) and HOW the wrist turns.
-- Which remote belongs to which lane: raise the hand that holds it and press A (`whoRaised` in the playground; B gives it
-  back). With one player nobody has to raise anything.
+- Which remote belongs to which lane: raise the hand that holds it and press A (`whoRaised` in the playground; Minus gives
+  it back, not B: a small hand squeezes the trigger all the time). With one player nobody has to raise anything.
 - Values are raw. The accelerometer rests near 0 without gravity; the scale of both sensors is still to be
   measured on a real remote. Infrared pointing (needs a sensor bar) and rumble are not wired.
 - Tested with a virtual remote through the kernel (`shared/web/tools/fake-wiimote.py`): button, tilt, turn, about
@@ -171,10 +227,17 @@ low as it goes, and to predict where the body is heading, as the Oculus / Quest 
 5. **Prediction**: move each joint on by its speed for the measured delay, less when it is unsure or turning
    back, so that it does not overshoot. A headset predicts from motion sensors that report about 1000 times a
    second; for a hand, the Wii Remote's sensors could play that part between two camera pictures.
-6. Judge prediction on recorded joint positions (guess against what really came), then by feel with the children.
+6. **Seen in a review, not tried**: MediaPipe smooths over time by itself, and gets our worker's clock instead of the camera's
+   timestamp; the view then eases the hands again (`FOLLOW`), so a bubble can burst before the drawn hand arrives; empty
+   lanes could be looked at a few times a second instead of every picture; one worker that hangs stops all lanes.
+7. Judge prediction on recorded joint positions (guess against what really came), then by feel with the children.
 
 ## Traps
 
+- **A tracker's player can become the neighbour.** When somebody leaves, their tracker may find the next person over the line.
+  `oneLaneEach` gives a body found twice to the lane whose player was nearest just before.
+- **A dead moment must not act**: after a handover the old lane's puppet stands there for 0.7 s. `Pose.seen` is false then, and the
+  rules ignore it. A lost hand is held for 0.25 s; sent home at once it swept through bubbles on the way.
 - **One person was counted as two** while standing on the line between lanes (found in the first real try). In a
   clip of somebody walking across, both lanes had a body in 58 of 250 answers, at most 0.7 torso lengths apart.
   With `oneLaneEach`: 0 of 250, and the person was never lost. Two real people hugging on the line may count as one.

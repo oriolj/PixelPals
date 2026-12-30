@@ -17,6 +17,8 @@ const SOURCE: Record<JointName, number> = {
   nose: 0, leftShoulder: 11, rightShoulder: 12, leftElbow: 13, rightElbow: 14, leftHand: 19, rightHand: 20,
   leftHip: 23, rightHip: 24, leftKnee: 25, rightKnee: 26, leftFoot: 27, rightFoot: 28,
 };
+/** A fast hand blurs the knuckle first: the wrist will do. */
+const SPARE: Partial<Record<JointName, number>> = { leftHand: 15, rightHand: 16 };
 export const BONES: readonly [JointName, JointName][] = [
   ['leftShoulder', 'rightShoulder'], ['leftHip', 'rightHip'],
   ['leftShoulder', 'leftElbow'], ['leftElbow', 'leftHand'], ['rightShoulder', 'rightElbow'], ['rightElbow', 'rightHand'],
@@ -46,7 +48,9 @@ export function sliceOf(lane: number, lanes: number, width: number, over = 0): S
 export function toBody(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number, over = 0): Body {
   const body = {} as Body, slice = sliceOf(lane, lanes, 1, over);
   for (const name of JOINTS) {
-    const m = marks[SOURCE[name]];
+    const spare = marks[SPARE[name] ?? SOURCE[name]];
+    let m = marks[SOURCE[name]];
+    if ((m.visibility ?? 0) < SURE && (spare.visibility ?? 0) >= SURE) m = spare;
     body[name] = { x: 1 - slice.x - m.x * slice.width, y: m.y, sure: m.visibility ?? 0 };
   }
   return body;
@@ -59,26 +63,30 @@ const LEAN = 0.2;
 
 function middle(body: Body, ratio: number) {
   const { leftShoulder: a, rightShoulder: b, leftHip: c, rightHip: d } = body;
-  const top = { x: ((a.x + b.x) / 2) * ratio, y: (a.y + b.y) / 2 }, low = { x: ((c.x + d.x) / 2) * ratio, y: (c.y + d.y) / 2 };
+  const top = { x: ((a.x + b.x) / 2) * ratio, y: (a.y + b.y) / 2 };
+  // Hips behind a table are a wild guess: go by the shoulders then.
+  const low = Math.min(c.sure, d.sure) >= SURE ? { x: ((c.x + d.x) / 2) * ratio, y: (c.y + d.y) / 2 }
+    : { x: top.x, y: top.y + Math.hypot((a.x - b.x) * ratio, a.y - b.y) * 1.4 };
   return { x: (top.x + low.x) / 2, y: (top.y + low.y) / 2, torso: Math.hypot(top.x - low.x, top.y - low.y) };
 }
 
 /**
  * Who belongs to which lane: it is the middle of the body that counts, never an arm. A body that went over to the next
- * lane is dropped from its old one, and somebody found by two trackers is left in one: the lane that had them
- * (`had`: who was in each lane before), else the one they stand in. `ratio`: picture width / height.
+ * lane is dropped from its old one, and somebody found by two trackers is left in one: the lane whose player was
+ * nearest to there just before (`before`), else the one they stand in. `ratio`: picture width / height.
  */
-export function oneLaneEach(bodies: readonly (Body | null)[], had: readonly boolean[], ratio: number): (Body | null)[] {
-  const { length } = bodies, at = bodies.map((b) => b && middle(b, ratio));
+export function oneLaneEach(bodies: readonly (Body | null)[], before: readonly (Body | null)[], ratio: number): (Body | null)[] {
+  const { length } = bodies, at = bodies.map((b) => b && middle(b, ratio)), was = before.map((b) => b && middle(b, ratio));
   const out = bodies.map((b, i) => {
-    const lane = at[i] ? (at[i].x / ratio) * length : 0, lean = had[i] ? LEAN : 0;
+    const lane = at[i] ? (at[i].x / ratio) * length : 0, lean = was[i] ? LEAN : 0;
     return lane < i - lean || lane > i + 1 + lean ? null : b;
   });
   for (let i = 0; i + 1 < length; i++) {
     const p = at[i], q = at[i + 1];
     if (!out[i] || !out[i + 1] || !p || !q) continue;
     if (Math.hypot(p.x - q.x, p.y - q.y) > SAME * Math.max(p.torso, q.torso)) continue;
-    const first = had[i] === had[i + 1] ? ((p.x + q.x) / 2 / ratio) * length < i + 1 : had[i];
+    const here = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, far = (k: number) => (was[k] ? Math.hypot(was[k].x - here.x, was[k].y - here.y) : Infinity);
+    const first = was[i] || was[i + 1] ? far(i) <= far(i + 1) : (here.x / ratio) * length < i + 1;
     out[first ? i + 1 : i] = null;
   }
   return out;

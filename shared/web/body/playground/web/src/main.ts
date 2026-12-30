@@ -5,6 +5,7 @@
  * the stick moves the hands, A hops, and up holds both hands high.
  * Keys: 1-4 lanes, N numbers, C camera window, Ctrl+Q (or Back+Start) leave. Demo screen: play.
  */
+import { randomLook, type Look } from '@shared/body/look.ts';
 import { drawPicture } from '@shared/body/picture.ts';
 import { Puppet, type Pose } from '@shared/body/puppet.ts';
 import { scriptedBody, type Puppeteer } from '@shared/body/scripted.ts';
@@ -12,6 +13,7 @@ import { Stats } from '@shared/body/stats.ts';
 import { BodyTracker } from '@shared/body/tracker.ts';
 import { Players } from '@shared/input/players.ts';
 import { Wiimotes } from '@shared/input/wiimotes.ts';
+import { createRng } from '@shared/rng.ts';
 import { run, urlOptions } from '@shared/runtime/run.ts';
 import { createAudio } from './audio.ts';
 import { botMove } from './bot.ts';
@@ -42,9 +44,11 @@ const audio = createAudio();
 const view = createView(document.querySelector<HTMLCanvasElement>('#game')!);
 const live = options.demo === null; // demos and captures need no camera
 const tracker = live ? new BodyTracker(lanes, query.get('delegate') === 'CPU' ? 'CPU' : 'GPU') : null;
-const wii = live ? new Wiimotes() : null;
+const wii = live ? new Wiimotes(players) : null;
 
 let sim = createSim(lanes, options.seed ?? 1), puppets: Puppet[] = [], stats = new Stats(lanes);
+const rng = createRng(options.seed ?? Math.floor(Math.random() * 2 ** 31)); // who the avatars are until the camera has looked
+let judged = 0; // when lookAfterTrackers last looked
 let clock = 0, bot = false, trouble = live ? 'opening the camera' : '';
 const hops: number[] = [];
 /** Which remote is in which hand, by its device number. */
@@ -57,10 +61,16 @@ function setLanes(n: number): void {
   sim = createSim(lanes, options.seed ?? Math.floor(Math.random() * 2 ** 31));
   puppets = Array.from({ length: lanes }, (_, i) => new Puppet(i, lanes));
   stats = new Stats(lanes);
+  judged = 0;
   held.clear();
   players.reset();
   if (tracker && tracker.lanes !== lanes) tracker.setLanes(lanes);
-  view.setLanes(lanes);
+  const looks: Look[] = [];
+  while (looks.length < lanes) { // nobody like the neighbour
+    const look = randomLook(rng);
+    if (!looks.some((l) => l.top === look.top || l.skin === look.skin)) looks.push(look);
+  }
+  view.setLanes(lanes, looks);
 }
 setLanes(lanes);
 
@@ -91,13 +101,13 @@ function byHand(seat: number): Puppeteer {
   return { lift, [x < 0 ? 'left' : 'right']: { x, y: -y } };
 }
 
-/** Remotes: the first A, with that hand up, says whose it is; later ones throw. B gives it back. */
+/** Remotes: the first A, with that hand up, says whose it is; later ones throw. Minus gives it back (not B: a small hand squeezes that all the time). */
 function readRemotes(poses: readonly (Pose | null)[]): void {
   fired = [];
   for (const w of wii?.list ?? []) {
     const down = w.buttons.has('a'), pressed = down && !wasDown.has(w.n), owner = held.get(w.n);
     if (down) wasDown.add(w.n); else wasDown.delete(w.n);
-    if (w.buttons.has('b')) held.delete(w.n);
+    if (w.buttons.has('minus')) held.delete(w.n);
     else if (pressed && owner) fired.push(owner.lane);
     else if (pressed) {
       const who = whoRaised(poses, poses.map((_, lane) => [...held.values()].some((h) => h.lane === lane)));
@@ -110,6 +120,7 @@ function readRemotes(poses: readonly (Pose | null)[]): void {
 run<Event>({
   update(dt) {
     for (const device of players.unseatedJustPressed('any')) {
+      if (device.startsWith('wii:')) continue; // it belongs to a hand, not to a seat
       const seat = players.seats.findIndex((s, i) => s === '' && i < lanes && !tracker?.bodies[i]);
       if (seat >= 0) players.joinSeat(device, seat);
     }
@@ -126,6 +137,7 @@ run<Event>({
     return sim.step(poses.map((pose, lane): Input => ({ pose, wand: wands[lane], fire: fired.includes(lane) || (bot && lane === 1 && Math.round(now / TICK) % 100 === 0) })));
   },
   draw(events, dt) {
+    lookAfterTrackers();
     audio.play(events, sim.state.time, lanes);
     const tilt = Array.from({ length: lanes }, (_, lane) => {
       const n = [...held].find(([, h]) => h.lane === lane)?.[0], a = wii?.list.find((w) => w.n === n)?.accel;
@@ -140,12 +152,24 @@ run<Event>({
     bot = true;
     setLanes(lanes);
   },
-}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), trouble, remotes: [...held] }), tracker } });
+}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), trouble, remotes: [...held], strain: view.strain }), tracker } });
+
+/**
+ * The runtime lowers the picture's quality when the GAME is slow. On a shared GPU the game stays at 60 and the
+ * skeletons are what gets late, so this looks at them. Never back up: a picture that keeps changing is worse.
+ */
+const LATE = 60; // ms from the camera to the skeleton
+function lookAfterTrackers(): void {
+  if (!tracker || trouble || performance.now() - judged < 4000) return;
+  const first = judged === 0;
+  judged = performance.now();
+  if (!first && stats.report().delay.median > LATE) { if (view.giveWay()) stats = new Stats(lanes); }
+}
 
 let shown = '', at = -1;
 function line(): string {
   if (performance.now() - at < 500) return shown;
   at = performance.now();
   const r = stats.report(), n = Math.round, { fps, quality } = (window as unknown as { __game?: { stats: { fps: number; quality: number } } }).__game?.stats ?? { fps: 0, quality: 0 };
-  return shown = `game ${fps}/s (quality ${quality})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   Ctrl+Q leave`;
+  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   Ctrl+Q leave`;
 }

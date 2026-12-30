@@ -56,7 +56,7 @@ export function createSim(lanes: number, seed: number) {
       if (pose && !p.pose) { events.push({ type: 'arrive', x: x0, lane }); p.nextBubble = state.time + 0.5; }
       p.pose = pose;
       p.wand = wand;
-      if (!pose) { p.hands = null; return; }
+      if (!pose?.seen) { p.hands = null; return; }
       const place = (at: Point): Point => ({ x: x0 + at.x, y: at.y });
       const now = { leftHand: place(pose.joints.leftHand), rightHand: place(pose.joints.rightHand) }, before = p.hands ?? now;
       for (const b of state.bubbles) {
@@ -99,7 +99,7 @@ export function createSim(lanes: number, seed: number) {
     state.bubbles = state.bubbles.filter((b) => b.age >= 0 && players[b.lane].pose && b.y < shoulders(players[b.lane].pose!) + 1.65);
     state.stars = state.stars.filter((s) => s.age < 2.5 && s.y > 0);
 
-    const here = players.filter((p) => p.pose);
+    const here = players.filter((p) => p.pose?.seen);
     const all = here.length > 0 && here.every((p) => p.pose!.handsUp);
     state.giant = Math.max(0, Math.min(1, state.giant + (all ? 1 : -0.6) * (TICK / GIANT_SECONDS)));
     if (state.giant >= 1) {
