@@ -5,7 +5,7 @@
  * Give it the tracker's body every tick, the same one again while there is no newer. Joints the tracker is
  * not sure of go back to a standing pose, so legs hidden by a table still look like legs.
  */
-import type { Face } from './face.ts';
+import { CalmFace, type Face } from './face.ts';
 import { CalmHead, type Head } from './head.ts';
 import { JOINTS, SURE, type Body, type Joint, type JointName } from './contract.ts';
 
@@ -39,6 +39,12 @@ const HOLD = 0.25;        // a joint that is lost stays where it was this long, 
 const JUMP = 0.25;        // torsos up, within JUMP_TIME, make a jump
 const JUMP_TIME = 0.3;
 const LANDED = 0.12;
+/**
+ * The tracker trembles by a few hundredths of a torso, most at the hands. A joint that is only that far from where it was drawn is
+ * hardly followed; one that is further away has really moved, and is followed at once: no delay where it would be felt.
+ */
+const TREMBLE = { limb: [0.035, 0.17], rest: [0.022, 0.12] } as const;
+const STEADY = 4;         // how fast a joint that only trembles is followed, per second
 const REACH = 1.3;        // how far from the middle of the lane the hips may be
 
 export class Puppet {
@@ -51,7 +57,10 @@ export class Puppet {
   private lately: { at: number; rise: number }[] = [];
   private readonly sureAt: Partial<Record<JointName, number>> = {};
   private readonly rel = {} as Record<JointName, Point>;
+  private readonly drawn = {} as Record<JointName, Point>;
+  private readAt = 0;
   private head = new CalmHead();
+  private face = new CalmFace();
   private pose: Pose | null = null;
   private readonly middle: number;
   private readonly ratio: number;
@@ -92,7 +101,7 @@ export class Puppet {
     hips ??= { x: neck.x, y: neck.y + t };
     const feet = (['leftFoot', 'rightFoot'] as const).filter((n) => body[n].sure >= SURE).map((n) => (at(body[n]).y - hips.y) / t);
     const legs = feet.length ? Math.max(0.5, Math.min(2.4, Math.max(...feet))) : null;
-    if (fresh) { this.head = new CalmHead(); this.rest = hips.y; this.legs = legs ?? HIPS; this.armed = true; this.lately = []; for (const n of JOINTS) this.rel[n] = { x: STANDING[n][0], y: STANDING[n][1] }; }
+    if (fresh) { this.head = new CalmHead(); this.face = new CalmFace(); this.rest = hips.y; this.legs = legs ?? HIPS; this.armed = true; this.lately = []; for (const n of JOINTS) this.rel[n] = { x: STANDING[n][0], y: STANDING[n][1] }; }
 
     const rise = (this.rest - hips.y) / t;
     // Follow somebody who walks nearer or further. Slowly while crouching, or standing up would be a jump.
@@ -106,7 +115,8 @@ export class Puppet {
     this.lately.push({ at: now, rise });
 
     const x = Math.max(-REACH, Math.min(REACH, (hips.x - this.middle) / t));
-    const joints = {} as Record<JointName, Point>;
+    const joints = {} as Record<JointName, Point>, still = 1 - Math.exp(-Math.min(0.2, now - this.readAt) * STEADY);
+    this.readAt = now;
     for (const n of JOINTS) {
       const rel = this.rel[n];
       if (body[n].sure >= SURE) {
@@ -119,11 +129,14 @@ export class Puppet {
         rel.y += (STANDING[n][1] - rel.y) * 0.15;
       }
       const y = rel.y < 0 && /Knee|Foot/.test(n) ? rel.y * TOY_LEGS : rel.y;
-      joints[n] = { x: x + rel.x, y: Math.max(0, this.legs * TOY_LEGS + rise + y) };
+      const to = { x: x + rel.x, y: Math.max(0, this.legs * TOY_LEGS + rise + y) }, was = fresh ? to : this.drawn[n];
+      const far = Math.hypot(to.x - was.x, to.y - was.y), [from, full] = /Hand|Elbow|Foot|Knee/.test(n) ? TREMBLE.limb : TREMBLE.rest;
+      const moved = Math.max(0, Math.min(1, (far - from) / (full - from))), by = still + (1 - still) * moved;
+      this.drawn[n] = joints[n] = { x: was.x + (to.x - was.x) * by, y: was.y + (to.y - was.y) * by };
     }
     const handsUp = joints.leftHand.y > joints.nose.y && joints.rightHand.y > joints.nose.y;
     const h = body.head, head = this.head.update(h ? { ...h, x: (h.x * this.ratio - neck.x) / t, y: (neck.y - h.y) / t } : null, now);
-    this.pose = { joints, head, face: body.face ?? null, rise, jumped, handsUp, seen: true };
+    this.pose = { joints, head, face: this.face.update(body.face ?? null, now), rise, jumped, handsUp, seen: true };
     return true;
   }
 }

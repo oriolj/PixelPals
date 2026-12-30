@@ -6,11 +6,11 @@ import { PoseLandmarker } from '@mediapipe/tasks-vision';
 import loader from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
 import binary from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
 import model from '../../../.tools/models/pose_landmarker_lite.task?url';
-import { OVER, sliceOf, toBody, type Body } from './contract.ts';
+import { faceBox, OVER, sliceOf, toBody, type Body, type Box } from './contract.ts';
 
 export type Delegate = 'CPU' | 'GPU';
 export type ToWorker = { lane: number; lanes: number; delegate: Delegate } | { frame: VideoFrame; /** This lane has a player: look past its lines too. */ wide: boolean };
-export type FromWorker = { ready: true } | { body: Body | null; tookMs: number } | { failed: string };
+export type FromWorker = { ready: true } | { body: Body | null; /** Where a face could be read. */ box: Box | null; tookMs: number } | { failed: string };
 
 const full = (url: string) => new URL(url, self.location.href).href;
 const post = (message: FromWorker) => self.postMessage(message);
@@ -43,7 +43,7 @@ function track(frame: VideoFrame, wide: boolean) {
   pen.drawImage(frame, part.x, 0, part.width, displayHeight, (part.x - slice.x) * scale, 0, part.width * scale, height);
   clock = Math.max(clock + 1, Math.round(started));
   const marks = tracker.detectForVideo(canvas, clock).landmarks[0];
-  post({ body: marks ? toBody(marks, lane, lanes, OVER, displayWidth / displayHeight) : null, tookMs: performance.now() - started });
+  post({ body: marks ? toBody(marks, lane, lanes, OVER, displayWidth / displayHeight) : null, box: marks ? faceBox(marks, lane, lanes, OVER, displayWidth, displayHeight) : null, tookMs: performance.now() - started });
 }
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {

@@ -85,3 +85,27 @@ export class Spring {
     return (this.value = want + (d + k) * fade);
   }
 }
+
+/**
+ * The face model knows better than the skeleton which way a head looks, but it answers less often and later. So the skeleton
+ * moves the head and the face model corrects it: what the two differ by is learnt a part at a time, and nothing ever jumps.
+ */
+export class HeadFix {
+  private readonly off = { turn: 0, nod: 0, tilt: 0 };
+  private learnt = -Infinity;
+  private before = 0;
+
+  /** `rough` and `face` from the same picture. */
+  learn(rough: Head, face: Pick<Head, 'turn' | 'nod' | 'tilt'>, now: number): void {
+    this.learnt = now;
+    for (const k of ['turn', 'nod', 'tilt'] as const) this.off[k] += (Math.max(-0.5, Math.min(0.5, face[k] - rough[k])) - this.off[k]) * 0.4;
+  }
+
+  apply(head: Head, now: number): Head {
+    const { off } = this, dt = Math.min(0.2, Math.max(0, now - this.before));
+    this.before = now;
+    // No face any more: slowly back to the skeleton's word. A nod counts from the usual one, so that one stays as it is.
+    if (now - this.learnt > GONE) for (const k of ['turn', 'tilt'] as const) off[k] *= Math.exp(-dt * 1.5);
+    return { ...head, turn: head.turn + off.turn, nod: head.nod + off.nod, tilt: head.tilt + off.tilt };
+  }
+}

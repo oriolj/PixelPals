@@ -17,28 +17,40 @@ async function run(seconds: number, there: (t: number) => boolean, find: (asked:
   return { worn, times, asked, closed };
 }
 
-it('looks a few times, dresses twice, then leaves them alone and gives the memory back', async () => {
+it('looks a few times, dresses when something changes, then leaves them alone and gives the memory back', async () => {
   const r = await run(30, () => true, () => ({ top: '#ff0000' }));
-  expect([r.asked, r.worn.length, r.closed]).toEqual([5, 2, 1]);
+  expect([r.asked, r.worn.length, r.closed]).toEqual([5, 1, 1]);
   expect(r.times[0]).toBeGreaterThanOrEqual(0.8);
+  const later = await run(30, () => true, (n) => (n < 2 ? { hat: 'cap' } : { hat: 'cap', glasses: true }));
+  expect(later.worn.map((l) => l!.glasses)).toEqual([false, true]);
+});
+
+it('is unfinished until the last look, also when it is dressed already', async () => {
+  let looks = 0;
+  const dresser = new Dresser(() => {}, { find: async () => (looks++ < 3 ? {} : null), close: () => {} });
+  for (let i = 0; i < 100; i++) { dresser.update(i / 10, [body], video); await Promise.resolve(); await Promise.resolve(); }
+  expect([dresser.looking(0), dresser.unfinished(0), dresser.looks(0)]).toEqual([false, true, '3/5']);
+  looks = -9;
+  for (let i = 100; i < 200; i++) { dresser.update(i / 10, [body], video); await Promise.resolve(); await Promise.resolve(); }
+  expect(dresser.unfinished(0)).toBe(false);
 });
 
 it('a bad moment does not count', async () => {
   const r = await run(30, () => true, (n) => (n < 4 ? null : { top: '#ff0000' }));
-  expect([r.asked, r.worn.length]).toEqual([9, 2]);
+  expect([r.asked, r.worn.length]).toEqual([9, 1]);
 });
 
 it('somebody who cannot be seen well does not keep the others waiting', async () => {
   const worn: number[] = [], dresser = new Dresser((lane) => { worn.push(lane); }, { find: async (_v, _b, lane) => (lane === 0 ? null : {}), close: () => {} });
   for (let i = 0; i < 200; i++) { dresser.update(i / 10, [body, body, body], video); await Promise.resolve(); await Promise.resolve(); }
-  expect(worn.sort()).toEqual([1, 1, 2, 2]);
+  expect(worn.sort()).toEqual([1, 2]);
 });
 
 it('looks again at the next person, but not after a short absence', async () => {
   expect((await run(30, (t) => t < 10 || t > 12, () => ({}))).asked).toBe(5);
   const next = await run(30, (t) => t < 10 || t > 14, () => ({}));
   expect(next.asked).toBe(10);
-  expect(next.worn.map((l) => !!l)).toEqual([true, true, false, true, true]); // not in the last one's clothes
+  expect(next.worn.map((l) => !!l)).toEqual([true, false, true]); // not in the last one's clothes
 });
 
 it('a correction stays, whatever the camera says later, until somebody else comes', async () => {

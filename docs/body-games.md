@@ -139,11 +139,13 @@ evening light; a real Wii Remote; the laptop on mains power with the real scene.
 ## Avatars
 
 - `look.ts` is what somebody looks like (skin, hair, hat, glasses, beard, clothes, build), plain data. `avatar.ts` draws a toy
-  person from it and moves it with the `Pose`. Balls and tubes from joint to joint: any pose stays in one piece, and noise in
-  the skeleton does not tear it. `look/` reads the look from the camera (below).
+  person from it and moves it with the `Pose`. Limbs are soft tubes along the joints (`limb.ts`), the face is painted on the
+  head by a shader (`painted.ts`): any pose stays in one piece, and noise in the skeleton does not tear it. `look/` reads the look from the camera (below).
 - Look at a sheet of very different people before calling it done: noses that were fine on light skin came out black on dark
   skin, and beards and hair need a shaped, thick edge or they look like a mask.
-- The lane's colour is on the wrists and the chest, because the clothes are the player's own.
+- The lane's colour is on the wrists and its animal on the chest and the island (`badges.ts`: giraffe, otter, cat, elephant, and
+  a horse for a fifth), because the clothes are the player's own.
+- **While the look is not final, shirts and sparkles fly round the avatar**, also when it is dressed already (Oriol, 2026-12-30).
 - A likeness must be kind: `build` is mild, and what the camera is not sure of is left out.
 
 ### Reading it from the camera
@@ -198,6 +200,39 @@ What the first real player taught us (2026-12-30: "no glasses, no beard", then "
 - LiteRT's loader calls `importScripts`, which a module worker refuses: `look/models.ts` has the way round it.
 - onnxruntime-web was left out: under the house rule of 1000 stars (362 on 2026-12-30). LiteRT has 3.8k, MediaPipe 38k, CLIP 35k. The CLIP file
   is somebody's conversion on Hugging Face, the same as OpenAI's on 20 pictures and pinned by its sha256.
+
+### Finished, not only cartoony
+
+"I'm OK with cartoony graphics, but those land on an 'unfinished' feel" (Oriol, 2026-12-30). Codex and Antigravity looked at the
+same captures and named the same causes, and mending those did it:
+
+- **You could see how it was assembled**: ball shoulders, pipes for legs, a flat mouth floating before the chin. An arm now starts
+  inside the chest and a leg inside the hips, one tube each with rounded bends; all four are one mesh worked out every frame.
+- **One chalky finish for everything.** Parts keep how matt they are through `bake.ts` (attribute `rough`). A white light round the
+  edge makes black cloth and dark skin look like ash: the edge light is the colour itself.
+- **Clutter in front, props behind heads.** The far things are placed for each number of players in the gaps between resting heads.
+- **Stippled shadows** came from three's soft shadow filter, which turns by another angle in every pixel: one fixed angle ended it.
+- Soft dark spots under the feet hold a figure to the ground, also when the real shadows are off.
+
+About 8-10 draw calls per person without shadows, against 18 before, and 35-42 thousand triangles. With 3 players the scene went
+from 157 to 129 draw calls with the same avatars. Not measured on the laptop yet.
+
+### The head and the face
+
+- **The head** turns, nods and tilts from the skeleton's own points on the face (`head.ts`). Against MediaPipe's face model on 255
+  photos: a turn 4-6 degrees off (median), a tilt 3, a nod 6. A nod is only good against the player's own usual one: the camera's
+  height is in it too. Smooth: the middle of three answers, a small dead band, then a spring in the avatar.
+- **Eyes, mouth, smile, eyebrows** need the face model on a close-up of the full picture (`face-worker.ts`, one for all lanes, in
+  turns). **On the CPU**: on the GPU it took 3 lanes from 30 to 17 skeletons/s. On the CPU they kept 29.7 of 29.9, and 19-20 of
+  21-26 on a very busy computer (mini PC). One player gets about 10 looks a second, three about 5 each: short blinks are missed.
+- What to trust, from still photos with heads of about 37 pixels: the smile most, also with a beard; the open mouth (from the gap
+  between the lips: the model's `jawOpen` misses laughs); closed eyes when facing the camera; a sad mouth weakly (`mouthFrown` is
+  nearly always 0, so the height of the corners); eyebrows least, squinting in the sun looks cross. Winks are tested only with
+  made-up input. Below 24 pixels it is not known, and the avatar blinks and smiles by itself.
+- **An expression counts from the player's own face at rest**: start with a relaxed one.
+- **Arms that vibrate**: the skeleton trembles by a few hundredths of a torso. `Puppet` hardly follows a joint that is only that
+  far from where it was drawn, and follows at once what is further (`TREMBLE`): calm at rest, no delay in a real movement. The
+  numbers are from simulated trembling.
 
 ## Hardware
 

@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /**
  * Many small coloured meshes that never move apart become one: one draw call instead of thirty. The trackers share the
  * GPU with the game, so draw calls count double here. Returns the merged mesh, in the group's own space; the group's
- * parts are thrown away. Every part's plain material colour is kept (per vertex); its other settings are not.
+ * parts are thrown away. Every part's plain material colour is kept (per vertex), and `userData.rough` as the attribute `rough`:
+ * how matt it is, for materials that read it. Its other settings are not.
  */
 export function bake(group: THREE.Object3D, material: THREE.Material): THREE.Mesh {
   group.updateMatrixWorld(true);
@@ -16,6 +17,7 @@ export function bake(group: THREE.Object3D, material: THREE.Material): THREE.Mes
     const { count } = g.attributes.position, { color } = o.material as THREE.MeshStandardMaterial, paint = new Float32Array(count * 3), own = g.attributes.color;
     for (let i = 0; i < count; i++) paint.set(own ? [own.getX(i) * color.r, own.getY(i) * color.g, own.getZ(i) * color.b] : [color.r, color.g, color.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(paint, 3));
+    g.setAttribute('rough', new THREE.BufferAttribute(new Float32Array(count).fill((o.material as THREE.Material).userData.rough ?? 0.9), 1));
     parts.push(g.applyMatrix4(home.clone().multiply(o.matrixWorld)));
     o.geometry.dispose();
     (o.material as THREE.Material).dispose();

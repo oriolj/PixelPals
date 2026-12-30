@@ -1,15 +1,19 @@
 /**
  * A toy person drawn from a Look and moved by a Pose: everybody who stands in front of the camera gets their own.
- * Rounded limbs that meet in balls, so any pose stays in one piece. Units: torsos (see puppet.ts), facing +z.
- * What never moves apart is one mesh (head, trunk, each piece of an arm or a leg): about 20 draw calls per person.
+ * A soft vinyl doll in cloth: limbs that bend (limb.ts), a face painted on the head (painted.ts). Units: torsos (see puppet.ts), facing +z.
+ * What never moves apart is one mesh (head, trunk, all four limbs): about 13 draw calls per person.
  * While the camera is still finding out what somebody looks like they are a mystery: a pearly body with clothes in orbit.
  */
 import * as THREE from 'three';
+import { badgeTexture } from './badges.ts';
 import { bake } from './bake.ts';
 import type { JointName } from './contract.ts';
 import type { Face } from './face.ts';
 import { Spring, type Head } from './head.ts';
+import { Limbs, type Sleeve } from './limb.ts';
 import type { Look } from './look.ts';
+import { JAW, paintFace, type PaintedFace } from './painted.ts';
+import { LANE_COLORS } from './picture.ts';
 import type { Point } from './puppet.ts';
 
 type Joints = Record<JointName, Point>;
@@ -18,23 +22,38 @@ export interface Avatar {
   setLook(look: Look): void;
   /** Nobody knows yet what they look like: a pearly body, being dressed. Off: the last look given, also one given meanwhile. */
   setMystery(on: boolean): void;
-  /** `joy` 0..1 opens the smile. `x`: where the lane's middle is. */
+  /** Still being dressed, perhaps in its first clothes already: shirts and buttons fly round it. */
+  setBusy(on: boolean): void;
+  /** `joy` 0..1 opens the smile when the player's own face is not known. `x`: where the lane's middle is. */
   update(joints: Joints, x: number, joy: number, dt: number, head?: Head | null, face?: Face | null): void;
   /** Where the hand is in space, for things to hold. */
   hand(side: 'left' | 'right'): THREE.Object3D;
 }
 
-const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), dummy = new THREE.Object3D(), matrix = new THREE.Matrix4(), dummyColor = new THREE.Color(), along = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), dummy = new THREE.Object3D(), dummyColor = new THREE.Color(), along = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 const { smoothstep, lerp } = THREE.MathUtils;
 const NECK = 11; // how quick a head follows, per second (see Spring): calm, and still clearly the player's own
 
-/** Matte toy plastic with a little light round the edge, so that it stands out from any background. */
-function soft(color: THREE.ColorRepresentation, more: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...more });
+/**
+ * Soft toy: the colour itself shines through a little at the edge that faces the sky (never grey, also not on black or dark skin),
+ * and a warm light comes back from below. Baked meshes say for each part how matt it is. `jaw`: the chin follows the mouth.
+ */
+function soft(color: THREE.ColorRepresentation, more: THREE.MeshStandardMaterialParameters = {}, jaw?: { value: number }): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.75, shadowSide: THREE.FrontSide, ...more }), own = !!more.vertexColors;
+  m.customProgramCacheKey = () => `soft ${own} ${!!jaw}`;
   m.onBeforeCompile = (s) => {
+    if (own) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float rough; varying float vRough;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRough = rough;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRough;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;');
+    }
+    if (jaw) {
+      s.uniforms.jaw = jaw;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float jaw;').replace('#include <begin_vertex>', JAW);
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-      totalEmissiveRadiance += (diffuseColor.rgb * .7 + .12) * pow(1. - max(dot(normal, normalize(vViewPosition)), 0.), 3.) * .5;`);
+      float edge = pow(1. - max(dot(normal, normalize(vViewPosition)), 0.), 3.);
+      totalEmissiveRadiance += diffuseColor.rgb * (edge * (.2 + .55 * smoothstep(-.4, .9, normal.y)) + vec3(.16, .1, .06) * max(-normal.y, 0.));`);
   };
   return m;
 }
@@ -54,7 +73,10 @@ function pearl(color: THREE.ColorRepresentation, edge: THREE.Color, glow: { valu
   };
   return m;
 }
-const paint = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color }); // only its colour is used: baked
+/** How matt things are. */
+const SKIN = 0.55, HAIR = 0.62, WOOL = 0.95, SHOE = 0.5, SHINY = 0.28;
+/** Only its colour and `rough` are used: baked. */
+const paint = (color: THREE.ColorRepresentation, rough = 0.88) => { const m = new THREE.MeshBasicMaterial({ color }); m.userData.rough = rough; return m; };
 const mix = (from: THREE.ColorRepresentation, to: THREE.ColorRepresentation, by: number) => new THREE.Color(from).lerp(new THREE.Color(to), by);
 /** How light a colour looks, 0..1. */
 const lightness = (color: THREE.ColorRepresentation) => { const c = new THREE.Color(color).convertLinearToSRGB(); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11; };
@@ -97,6 +119,11 @@ function sheet(nu: number, nv: number, spot: (u: number, v: number) => [number, 
 /** From 0 at an edge up to 1, round like a pillow's. */
 const round = (t: number) => { const e = Math.min(1, Math.max(0, t)); return Math.sqrt(e * (2 - e)); };
 
+/** Outlines: the shoulders' slope up to the neck (radius, height), and how thick limbs are along the way (see limb.ts). */
+const SHOULDERS: [number, number][] = [[0.392, 0.82], [0.372, 0.95], [0.285, 1.05], [0.19, 1.1], [0.11, 1.14]];
+const ARM: [number, number][] = [[0, 0.07], [0.5, 0.125], [1, 0.15], [1.3, 0.146], [2, 0.126], [2.5, 0.114], [3, 0.1]];
+const LEG: [number, number][] = [[0, 0.1], [0.6, 0.165], [1.1, 0.184], [1.5, 0.172], [2, 0.158], [2.5, 0.148], [3, 0.14]];
+
 /** The head: a ball with full cheeks and a small chin, one surface, so that no seam shows on the face. */
 function skull(x: number, y: number, z: number): [number, number, number] {
   const jaw = 0.12 * Math.exp(-(((y + 0.62) / 0.3) ** 2));
@@ -113,21 +140,29 @@ function grow(g: THREE.BufferGeometry) {
     n.setXYZ(i, a.x, a.y, a.z);
   }
 }
+/** The head's surface at x, y as seen from the front. */
+const faceSpot = (grownup: boolean) => (x: number, y: number) => {
+  let h = y; // before it was made a grown-up's
+  if (grownup) for (let i = 0; i < 8; i++) h -= (grownY(h) - y) / 1.15;
+  const sy = Math.max(-0.99, h < 0 ? h / 0.93 : h), jaw = 0.12 * Math.exp(-(((sy + 0.62) / 0.3) ** 2)), sx = x / (grownup ? grownX(h) : 1) / (0.98 + jaw);
+  return new THREE.Vector3(x, y, Math.sqrt(Math.max(0.01, 1 - sx * sx - sy * sy)) * (0.95 + jaw * 0.5));
+};
 /**
  * A skin over the head, for hair and beards. It covers what lies between two heights that depend on the direction:
  * `u` is 0 at the face, 1 at the back of the head. Its edge is thick and round, never a cut.
- * `from`, `to`: the part of the way round, in half turns from the face.
+ * `half` is the same with a sign: which side. `from`, `to`: the part of the way round, in half turns from the face.
  */
-function shell(thick: number, top: (u: number) => number, low: (u: number) => number, more: { puff?: (u: number, v: number) => number; from?: number; to?: number; hang?: boolean; tint?: Tint } = {}): THREE.BufferGeometry {
-  const { puff = () => 0, from = -1, to = 1, hang = false, tint } = more, whole = to - from >= 2;
-  return sheet(64, 22, (s, up) => {
-    const v = 1 - up, half = lerp(from, to, s), turn = half * Math.PI, u = half > 1 ? 2 - half : Math.abs(half);
-    const y = lerp(top(u), low(u), v), flat = Math.sqrt(Math.max(0, 1 - Math.min(1, Math.abs(y)) ** 2));
+type Edge = (u: number, half: number) => number;
+function shell(thick: number, top: Edge, low: Edge, more: { puff?: (u: number, v: number, half: number) => number; from?: number; to?: number; hang?: boolean; tint?: Tint; fine?: number } = {}): THREE.BufferGeometry {
+  const { puff = () => 0, from = -1, to = 1, hang = false, tint, fine = 64 } = more, whole = to - from >= 2;
+  return sheet(fine, 22, (s, up) => {
+    const v = 1 - up, half = lerp(from, to, s), turn = half * Math.PI, u = half > 1 ? 2 - half : Math.abs(half), above = top(u, half);
+    const y = lerp(above, low(u, half), v), flat = Math.sqrt(Math.max(0, 1 - Math.min(1, Math.abs(y)) ** 2));
     // Under the ears hair hangs straight down instead of following the chin.
     const r = hang && y < -0.1 ? Math.max(flat, 0.94) : flat;
     const [x, h, z] = skull(Math.sin(turn) * r, Math.max(-1, y), Math.cos(turn) * r);
-    const edge = round(Math.min(v * (top(u) > 0.99 ? 99 : 1), 1 - v) * 7) * (whole ? 1 : round(Math.min(s, 1 - s) * 14));
-    const out = 1 - 0.03 + (thick + 0.03) * edge + puff(u, v) * (whole ? 1 : edge);
+    const edge = round(Math.min(v * (above > 0.99 ? 99 : 1), 1 - v) * 7) * (whole ? 1 : round(Math.min(s, 1 - s) * 14));
+    const out = 1 - 0.03 + (thick + 0.03) * edge + puff(u, v, half) * (whole ? 1 : edge);
     return [x * out, (y < -1 ? y : h) * (y > 0 ? out : 1), z * out];
   }, tint && ((s, up) => tint(s, 1 - up)));
 }
@@ -145,11 +180,6 @@ function collar(cut: (near: number, turn: number) => [number, number][], gap = 0
   }, tint, crisp);
 }
 
-function starShape(): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.055 : 0.105, t = (i / 5) * Math.PI + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(t) * r, Math.sin(t) * r); }
-  return new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 });
-}
 /** What flies round somebody who is being dressed: little shirts, buttons and sparkles. */
 const SWARM = [
   { count: 5, size: 0.22, colors: ['#ef6a5a', '#3f8fe0', '#f4c542', '#5bb97c', '#a06cd5'] },
@@ -177,15 +207,16 @@ function sparkleShape(): THREE.BufferGeometry {
 
 export function createAvatar(look: Look, seat: string): Avatar {
   const object = new THREE.Group();
-  /** Arms and legs: each stretched from one joint to the next. The balls in the joints are all one instanced mesh. */
-  let limbs: { mesh: THREE.Mesh; a: JointName; b: JointName }[] = [];
-  let knobs: { at: JointName; r: number; color: THREE.Color }[] = [], balls: THREE.InstancedMesh | null = null;
+  let limbs: Limbs | null = null;
+  /** An arm starts inside the chest and a leg inside the hips, so they grow out of the clothes in every pose. */
+  const bones = (['Arm', 'Leg'] as const).flatMap((kind) => (['left', 'right'] as const).map((s) => ({ kind, s, points: Array.from({ length: 4 }, () => new THREE.Vector3()) })));
   const hands = { left: new THREE.Group(), right: new THREE.Group() };
   let feet: { mesh: THREE.Object3D; at: JointName }[] = [];
   let torso = new THREE.Group(), head = new THREE.Group(), neck = new THREE.Mesh(), wrap: THREE.Group | null = null, skirt: THREE.Mesh | null = null;
-  let eyes = new THREE.Object3D(), calm: THREE.Object3D | null = null, laugh: THREE.Object3D | null = null;
-  let swarm: THREE.InstancedMesh[] = [];
-  let R = 0.5, lift = 0, blinkIn = 2, smile = 0, looked = 0, worn = look, mystery = false;
+  let face: PaintedFace | null = null;
+  const swarm = new THREE.Group();
+  let R = 0.5, lift = 0, blinkIn = 2, looked = 0, worn = look, mystery = false, busy = false, crowd = 0;
+  const mood = { left: new Spring(), right: new Spring(), mouth: new Spring(), smile: new Spring(), brows: new Spring() };
   const sway: Record<keyof Head, Spring> = { turn: new Spring(), nod: new Spring(), tilt: new Spring(), x: new Spring(), y: new Spring() };
   const at = {} as Record<JointName, THREE.Vector3>, glow = { value: 0 };
 
@@ -199,41 +230,27 @@ export function createAvatar(look: Look, seat: string): Avatar {
   }
 
   function clear() {
+    object.remove(swarm);
     object.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
-      if (o instanceof THREE.InstancedMesh) o.dispose();
+      (o.material as THREE.Material).dispose(); // not the badge's picture: that is everybody's
     });
     object.clear();
     for (const h of Object.values(hands)) h.clear();
-    limbs = []; knobs = []; feet = []; swarm = []; skirt = balls = wrap = calm = laugh = null;
+    limbs = face = null; feet = []; skirt = wrap = null;
     torso = new THREE.Group(); head = new THREE.Group();
   }
 
-  /** Sleeves, cuffs and bracelets are rings of the limb they are on: colour, radius at both ends, and the part of the way they cover. */
-  type Ring = [color: THREE.ColorRepresentation, r0: number, r1: number, from: number, to: number];
-  function limb(m: THREE.Material, from: JointName, to: JointName, ...rings: Ring[]) {
-    const g = new THREE.Group();
-    for (const [color, r0, r1, start, end] of rings) mesh(new THREE.CylinderGeometry(r1, r0, end - start, 20, 1), paint(color), g, 0, (start + end) / 2 - 0.5);
-    const o = bake(g, m);
-    object.add(o);
-    limbs.push({ mesh: o, a: from, b: to });
-  }
-  const knob = (color: THREE.ColorRepresentation, joint: JointName, r: number) => knobs.push({ at: joint, r, color: new THREE.Color(color) });
-  function finish(m: THREE.Material) {
-    balls = new THREE.InstancedMesh(ball(), m, knobs.length);
-    knobs.forEach((k, i) => balls!.setColorAt(i, k.color));
-    balls.castShadow = balls.receiveShadow = true;
-    balls.frustumCulled = false;
-    object.add(balls, torso, head);
+  function finish() {
+    object.add(torso, head, swarm);
     looked = 1;
   }
   function drawHand(s: 'left' | 'right', color: THREE.ColorRepresentation, m: THREE.Material) {
-    const hand = new THREE.Group(), flesh = paint(color), out = s === 'left' ? -1 : 1;
-    mesh(ball(10), flesh, hand, 0, 0.05, 0, 0.145, 0.15, 0.1);
-    for (let f = 0; f < 3; f++) mesh(ball(7), flesh, hand, (f - 1) * 0.08, 0.18 - Math.abs(f - 1) * 0.02, 0.01, 0.05, 0.095, 0.055);
-    mesh(ball(7), flesh, hand, -out * 0.14, 0.06, 0.03, 0.052, 0.09, 0.052).rotation.z = out * 0.7;
+    const hand = new THREE.Group(), flesh = paint(color, SKIN), out = s === 'left' ? -1 : 1;
+    mesh(ball(12), flesh, hand, 0, 0.06, 0, 0.158, 0.165, 0.115);
+    for (let f = 0; f < 4; f++) mesh(ball(8), flesh, hand, (f - 1.5) * 0.068, 0.185 - Math.abs(f - 1.6) * 0.022, 0.005, 0.05, 0.085, 0.066);
+    mesh(ball(8), flesh, hand, -out * 0.15, 0.075, 0.03, 0.06, 0.105, 0.062).rotation.z = out * 0.65;
     hands[s].add(bake(hand, m));
     object.add(hands[s]);
   }
@@ -246,52 +263,51 @@ export function createAvatar(look: Look, seat: string): Avatar {
   /** The same body while nobody knows who it is. */
   function drawMystery() {
     clear();
-    const lane = new THREE.Color(seat), tint = mix(seat, '#ffffff', 0.78), body = pearl('#ffffff', lane, glow, { vertexColors: true }), arm = 0.135, leg = 0.175;
+    const lane = new THREE.Color(seat), tint = mix(seat, '#ffffff', 0.78), body = pearl('#ffffff', lane, glow, { vertexColors: true });
+    const tube = (cut: [number, number][]): Sleeve[] => [{ cut, color: tint, smooth: 26 }], arm = tube(ARM), leg = tube(LEG);
+    limbs = new Limbs(bones.map((b) => ({ points: b.points, sleeves: b.kind === 'Arm' ? arm : leg })), body);
+    object.add(limbs.mesh);
     for (const s of ['left', 'right'] as const) {
-      knob(tint, `${s}Shoulder`, arm * 1.1);
-      limb(body, `${s}Shoulder`, `${s}Elbow`, [tint, arm, arm * 0.9, 0, 1]);
-      knob(tint, `${s}Elbow`, arm * 0.9);
-      limb(body, `${s}Elbow`, `${s}Hand`, [tint, arm * 0.9, arm * 0.72, 0, 1]);
       drawHand(s, tint, body);
-      knob(tint, `${s}Hip`, leg);
-      limb(body, `${s}Hip`, `${s}Knee`, [tint, leg, leg * 0.86, 0, 1]);
-      knob(tint, `${s}Knee`, leg * 0.86);
-      limb(body, `${s}Knee`, `${s}Foot`, [tint, leg * 0.86, leg * 0.7, 0, 1]);
       const foot = new THREE.Group();
       mesh(ball(), paint(tint), foot, 0, -0.03, 0.08, 0.165, 0.12, 0.25);
       drawFoot(s, foot, body);
     }
-    const trunk = new THREE.Group(), all = new THREE.Group(), face = new THREE.SphereGeometry(1, 48, 36), p = face.attributes.position;
-    mesh(lathe([[0.01, -0.3], [0.25, -0.29], [0.4, -0.2], [0.405, -0.06], [0.36, 0.25], [0.355, 0.6], [0.38, 0.85], [0.33, 0.99], [0.2, 1.07], [0.11, 1.12]]), paint(tint), trunk, 0, 0, 0, 1, 1, 0.74);
-    mesh(starShape(), paint(seat), trunk, 0, 0.6, 0.255, 1.25); // which one am I, all the same
+    const trunk = new THREE.Group(), all = new THREE.Group(), ovum = new THREE.SphereGeometry(1, 48, 36), p = ovum.attributes.position;
+    mesh(lathe([[0.01, -0.3], [0.25, -0.29], [0.4, -0.2], [0.405, -0.06], [0.36, 0.25], [0.355, 0.6], ...SHOULDERS]), paint(tint), trunk, 0, 0, 0, 1, 1, 0.74);
     torso.add(bake(trunk, body));
+    sew((u, v) => a.set((u - 0.5) * 0.36, 0.42 + v * 0.36, 0.275 - (u - 0.5) ** 2 * 0.09 - Math.max(0, v - 0.6) * 0.03)); // which one am I, all the same
     neck = mesh(new THREE.CylinderGeometry(0.115, 0.13, 1, 18), pearl(tint, lane, glow), object);
     for (let i = 0; i < p.count; i++) p.setXYZ(i, ...skull(p.getX(i), p.getY(i), p.getZ(i)));
-    face.computeVertexNormals();
-    mesh(face, paint(tint), all);
+    ovum.computeVertexNormals();
+    mesh(ovum, paint(tint), all);
     head.add(bake(all, body));
-    R = 0.56; lift = 0;
-    drawEyes(mix(seat, '#1a1626', 0.82), false);
+    R = 0.58; lift = 0;
+    const dark = mix(seat, '#1a1626', 0.82);
+    face = paintFace(faceSpot(false), { eye: dark, lips: dark, brow: dark, cheeks: dark }, { grownup: false, plain: true, mouthY: -0.45, eyeX: 0.35 });
+    head.add(face.mesh);
+    finish();
+  }
+  function drawSwarm() {
     for (const [i, kind] of SWARM.entries()) {
       const m = i === 2 ? new THREE.MeshBasicMaterial({ toneMapped: false }) : soft('#ffffff');
       const flock = new THREE.InstancedMesh([shirtShape, buttonShape, sparkleShape][i](), m, kind.count);
       for (let k = 0; k < kind.count; k++) flock.setColorAt(k, dummyColor.set(kind.colors[k % kind.colors.length]));
       flock.frustumCulled = false;
-      object.add(flock);
-      swarm.push(flock);
+      swarm.add(flock);
     }
-    finish(pearl('#ffffff', lane, glow));
   }
   function fly(x: number, low: number, high: number) {
     const time = glow.value;
-    swarm.forEach((flock, i) => {
+    swarm.children.forEach((child, i) => {
+      const flock = child as THREE.InstancedMesh;
       const { count, size } = SWARM[i], way = i === 1 ? -1 : 1;
       for (let k = 0; k < count; k++) {
         const t = k / count, turn = way * time * (1.5 - i * 0.25) + t * 2 * Math.PI + i, up = (t * (i === 2 ? 3 : 2) + i * 0.31 + time * 0.11) % 1;
         const far = 0.9 + 0.12 * Math.sin(k * 2.4 + i);
         dummy.position.set(x + Math.cos(turn) * far, lerp(low, i === 2 ? high : high - 0.95, up), Math.sin(turn) * far * 0.8);
         // Born at the feet, gone over the head: they come and go as sparks, never with a jump.
-        dummy.scale.setScalar(Math.max(0.001, size * smoothstep(up, 0, 0.12) * (1 - smoothstep(up, 0.88, 1)) * (i === 2 ? 0.55 + 0.45 * Math.sin(time * 7 + k * 1.9) : 1)));
+        dummy.scale.setScalar(Math.max(0.001, size * crowd * smoothstep(up, 0, 0.12) * (1 - smoothstep(up, 0.88, 1)) * (i === 2 ? 0.55 + 0.45 * Math.sin(time * 7 + k * 1.9) : 1)));
         if (i === 2) dummy.rotation.set(0, 0, time * 1.2 + k);
         else dummy.rotation.set(Math.sin(time * 2 + k) * 0.35, Math.sin(time * 1.7 + k * 2) * 0.7, Math.sin(time * 2.3 + k) * 0.4);
         dummy.updateMatrix();
@@ -304,47 +320,74 @@ export function createAvatar(look: Look, seat: string): Avatar {
   function dress(l: Look) {
     clear();
     const matt = soft('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), white = '#fbfbf7';
-    const wide = l.build, arm = 0.135 * (0.6 + wide * 0.4), leg = 0.18 * (0.55 + wide * 0.45), long = l.sleeves === 'long', sweater = l.topStyle === 'sweater';
+    const wide = l.build, long = l.sleeves === 'long', sweater = l.topStyle === 'sweater', covered = l.trousers === 'long' && !l.skirt;
+    const cloth = new THREE.Color(l.top), skin = new THREE.Color(l.skin), cuff = new THREE.Color(seam(l.top, sweater ? 0.16 : 0.22)), legs = new THREE.Color(l.bottom), sock = new THREE.Color(white), mine = new THREE.Color(seat), wool = sweater ? WOOL : 0.88;
+    /** A band that lies on the limb, with a round edge at both ends. */
+    const band = (from: number, to: number, r: number, thick: number, color: THREE.Color, rough = 0.6): Sleeve => ({ cut: [[from, r - 0.01], [from, r + thick * 0.7], [lerp(from, to, 0.25), r + thick], [lerp(from, to, 0.75), r + thick], [to, r + thick * 0.7], [to, r - 0.01]], color, rough, smooth: 9 });
+    const fat = 0.6 + wide * 0.4, arm = ARM.map(([t, r]) => [t, r * fat] as [number, number]), leg = LEG.map(([t, r]) => [t, r * (0.5 + wide * 0.5)] as [number, number]), thigh = 0.18 * (0.5 + wide * 0.5);
+    /** Cloth lies in soft folds where a limb bends, and above the cuff. */
+    const folds = (at: number, deep: number) => (t: number, angle: number) => deep * Math.exp(-(((t - at) / 0.2) ** 2)) * Math.sin(t * 46 + Math.sin(angle + at) * 1.4);
+    const sleeves: Sleeve[] = long
+      ? [{ cut: [...arm.slice(0, -1), [2.86, 0.112 * fat], [2.93, 0.118 * fat], [2.95, 0.1 * fat], [2.9, 0.085 * fat]], color: cloth, rough: wool, smooth: 40, fold: (t, w) => folds(2, 0.0065)(t, w) + folds(2.72, 0.0045)(t, w) }, band(2.86, 2.97, 0.106 * fat, 0.014, cuff, wool)]
+      : [{ cut: [[1.35, 0.118 * fat], [1.7, 0.118 * fat], ...arm.slice(4)], color: skin, rough: SKIN },
+        { cut: [...arm.slice(0, 3), [1.3, 0.162 * fat], [1.6, 0.171 * fat], [1.655, 0.172 * fat], [1.665, 0.16 * fat], [1.6, 0.15 * fat], [1.4, 0.13 * fat]], color: cloth, rough: wool, smooth: 24, fold: folds(1.35, 0.003) }, band(1.585, 1.63, 0.171 * fat, 0.006, cuff, wool)];
+    sleeves.push(band(long ? 2.6 : 2.74, long ? 2.73 : 2.87, (long ? 0.11 : 0.1) * fat, 0.022, mine, 0.4)); // whose is it: the lane's colour
+    const trousers: Sleeve[] = covered
+      ? [{ cut: [...leg.slice(0, -1), [2.8, 0.147 * fat], [2.87, 0.15 * fat], [2.88, 0.13 * fat]], color: legs, smooth: 40, fold: (t, w) => folds(2, 0.006)(t, w) + folds(2.7, 0.005)(t, w) }, band(2.77, 2.9, 0.146 * fat, 0.014, new THREE.Color(mix(l.bottom, '#ffffff', 0.18)))]
+      : [{ cut: [...(l.skirt ? leg.slice(0, 4) : [[1.4, 0.15 * fat]] as [number, number][]), [2, 0.142 * fat], [2.35, 0.132 * fat], [3, 0.108 * fat]], color: skin, rough: SKIN }, { cut: [[2.63, 0.122 * fat], [2.64, 0.139 * fat], [2.7, 0.134 * fat], [3, 0.125 * fat]], color: sock, rough: WOOL }];
+    if (!covered && !l.skirt) trousers.push({ cut: [...leg.slice(0, 2), [1.25, thigh * 1.08], [1.7, thigh * 1.2], [1.8, thigh * 1.21], [1.815, thigh * 1.12], [1.7, thigh], [1.4, thigh * 0.8]], color: legs, smooth: 26, fold: folds(1.4, 0.004) }, band(1.73, 1.785, thigh * 1.19, 0.007, new THREE.Color(seam(l.bottom))));
+    limbs = new Limbs(bones.map((b) => ({ points: b.points, sleeves: b.kind === 'Arm' ? sleeves : trousers })), soft('#ffffff', { vertexColors: true }));
+    object.add(limbs.mesh);
     for (const s of ['left', 'right'] as const) {
-      const cloth = long ? l.top : l.skin, cuff = seam(l.top, sweater ? 0.16 : 0.22);
-      knob(l.top, `${s}Shoulder`, arm * 1.12);
-      limb(matt, `${s}Shoulder`, `${s}Elbow`, [cloth, arm, arm * 0.9, 0, 1], ...(long ? [] : [[l.top, arm * 1.12, arm * 1.34, 0, 0.66], [cuff, arm * 1.33, arm * 1.37, 0.6, 0.665]] as Ring[]));
-      knob(cloth, `${s}Elbow`, arm * 0.9);
-      const rings: Ring[] = [[cloth, arm * 0.9, arm * 0.72, 0, 1], long ? [seat, arm * 0.97, arm * 0.95, 0.62, 0.76] : [seat, arm * 0.95, arm * 0.95, 0.74, 0.88]]; // whose is it: the lane's colour
-      if (long && sweater) for (let i = 0; i < 4; i++) rings.push([i % 2 ? l.top : cuff, arm * 0.93, arm * 0.93, 0.79 + i * 0.05, 0.84 + i * 0.05]);
-      else if (long) rings.push([cuff, arm * 0.86, arm * 0.88, 0.9, 0.99]);
-      limb(matt, `${s}Elbow`, `${s}Hand`, ...rings);
       drawHand(s, l.skin, matt);
-
-      const covered = l.trousers === 'long' && !l.skirt, cloth2 = covered ? l.bottom : l.skin;
-      knob(l.bottom, `${s}Hip`, leg * 0.82); // under the shirt's hem or the skirt
-      limb(matt, `${s}Hip`, `${s}Knee`, [cloth2, leg, leg * 0.86, 0, 1], ...(covered || l.skirt ? [] : [[l.bottom, leg * 1.04, leg * 1.24, 0, 0.86]] as Ring[]));
-      knob(cloth2, `${s}Knee`, leg * 0.86);
-      limb(matt, `${s}Knee`, `${s}Foot`, [cloth2, leg * 0.86, covered ? leg * 0.84 : leg * 0.62, 0, 1],
-        covered ? [mix(l.bottom, '#ffffff', 0.18), leg * 0.92, leg * 0.94, 0.8, 0.95] : [white, leg * 0.78, leg * 0.74, 0.62, 1]); // turned-up ends, or socks
-      const foot = new THREE.Group(), shoe = paint(l.shoes), sole = paint(mix(l.shoes, '#ffffff', 0.75)), lace = paint(seam(l.shoes, 0.3));
-      mesh(ball(), shoe, foot, 0, -0.02, 0.11, 0.165, 0.125, 0.25);
-      mesh(ball(), shoe, foot, 0, 0.04, -0.01, 0.15, 0.13, 0.145);
-      mesh(new THREE.CylinderGeometry(1, 1, 1, 26), sole, foot, 0, -0.115, 0.1, 0.175, 0.055, 0.265);
-      for (const z of [0.14, 0.21]) mesh(new THREE.CapsuleGeometry(0.014, 0.12, 3, 6), lace, foot, 0, 0.1 - (z - 0.14) * 0.35, z).rotation.z = Math.PI / 2;
+      const foot = new THREE.Group(), shoe = paint(l.shoes, SHOE), rubber = mix(l.shoes, '#ffffff', 0.8), sole = paint(rubber, SHOE), lace = paint(seam(l.shoes, 0.3)), out = s === 'left' ? -1 : 1;
+      mesh(ball(16), shoe, foot, 0, -0.015, 0.115, 0.185, 0.13, 0.255);
+      mesh(ball(12), shoe, foot, 0, 0.045, -0.02, 0.158, 0.14, 0.15);
+      mesh(new THREE.TorusGeometry(0.115, 0.034, 8, 24), paint(seam(l.shoes, 0.14), SHOE), foot, 0, 0.125, -0.02).rotation.x = Math.PI / 2 - 0.1; // where the foot goes in
+      // The sole is as wide as the shoe and rolls up into it, broader at the toes.
+      mesh(sheet(36, 9, (u, v) => {
+        const turn = u * 2 * Math.PI, z = Math.cos(turn), [r, y] = [[0, -0.17], [0.86, -0.17], [0.97, -0.162], [1.02, -0.135], [1.025, -0.105], [1.02, -0.075], [0.98, -0.062], [0.9, -0.06], [0.5, -0.05], [0, -0.05]][Math.round(v * 9)];
+        return [Math.sin(turn) * r * (0.178 + z * 0.02) + out * 0.008, y, 0.095 + z * r * 0.275];
+      }), sole, foot);
+      mesh(sheet(20, 6, (u, v) => { const turn = lerp(-1.15, 1.15, u), h = lerp(-0.07, 0.035, v), r = 1.035 - 0.03 * v; return [Math.sin(turn) * 0.187 * r * Math.sqrt(1 - (h / 0.15) ** 2), h - 0.015, 0.115 + Math.cos(turn) * 0.258 * r * Math.sqrt(1 - (h / 0.15) ** 2)]; }), sole, foot); // the toe cap
+      for (const z of [0.14, 0.2]) mesh(new THREE.CapsuleGeometry(0.014, 0.115, 3, 6), lace, foot, 0, 0.114 - (z - 0.14) * 0.4, z).rotation.z = Math.PI / 2;
       drawFoot(s, foot, matt);
     }
-    drawTrunk(l, matt, wide, leg);
-    neck = mesh(new THREE.CylinderGeometry(0.115, 0.13, 1, 18), soft(l.skin), object);
+    drawTrunk(l, matt, wide, thigh);
+    const shade = mix(l.skin, '#5a1a10', 0.3), throat = new THREE.Group(), neckWide = l.child ? 0.112 : 0.135;
+    mesh(sheet(20, 8, (u, v) => { const t = u * 2 * Math.PI, r = neckWide + 0.03 * (1 - v) ** 3; return [Math.sin(t) * r, v - 0.5, Math.cos(t) * r]; }, (_, v) => new THREE.Color().lerpColors(skin, shade, smoothstep(v, 0.35, 0.8))), paint('#ffffff', SKIN), throat);
+    neck = bake(throat, soft('#ffffff', { vertexColors: true })); // the chin keeps the sun off it
+    object.add(neck);
     if (l.neck !== 'none') drawNeckwear(l, matt);
-    R = l.child ? 0.6 : 0.52;
-    lift = (l.child ? 0 : 0.09) + (l.neck !== 'none' ? 0.05 : /zip|shirt/.test(l.topStyle) ? 0.03 : 0);
+    R = l.child ? 0.63 : 0.55;
+    lift = (l.child ? -0.01 : 0.055) + (l.neck !== 'none' ? 0.05 : /zip|shirt/.test(l.topStyle) ? 0.03 : 0);
     drawHead(l);
-    finish(soft('#ffffff'));
+    finish();
+  }
+
+  /** The lane's badge, on a small sheet that follows the chest: `where` for each point of it. */
+  function sew(where: (u: number, v: number) => THREE.Vector3) {
+    const n = 10, spots: number[] = [], uv: number[] = [], index: number[] = [], g = new THREE.BufferGeometry();
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      spots.push(...where(j / n, i / n).toArray());
+      uv.push(j / n, i / n);
+      if (i < n && j < n) { const k = i * (n + 1) + j; index.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1); }
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    const badge = mesh(g, new THREE.MeshStandardMaterial({ map: badgeTexture(Math.max(0, LANE_COLORS.indexOf(seat))), roughness: 0.4, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), torso);
+    badge.castShadow = false;
   }
 
   /** The trunk, from the hips (0) to the shoulders (1). The hem is wider than the hips, so nothing pokes out of it. */
   function drawTrunk(l: Look, matt: THREE.Material, wide: number, leg: number) {
     const trunk = new THREE.Group(), cloth = paint(l.top), line = seam(l.top), trim = paint(line), hips = (0.225 + leg) / Math.min(1, wide), style = l.topStyle;
-    const cut: [number, number][] = [[0.02, -0.2], [hips * 0.9, -0.2], [hips, -0.17], [hips * 0.99, 0], [0.35, 0.3], [0.36, 0.6], [0.385, 0.85], [0.33, 0.99], [0.2, 1.07], [0.11, 1.12]];
+    const cut: [number, number][] = [[0.02, -0.2], [hips * 0.9, -0.2], [hips, -0.17], [hips * 0.99, 0], [0.352, 0.3], [0.365, 0.6], ...SHOULDERS];
     const side = spline(cut).slice(9), deep = 0.74 * wide;
     mesh(lathe(cut), cloth, trunk, 0, 0, 0, wide, 1, deep);
-    mesh(ball(), paint(l.bottom), trunk, 0, -0.17, 0, (0.19 + leg * 0.9) * wide, 0.17, 0.24 * wide);
+    mesh(ball(), paint(l.bottom), trunk, 0, -0.13, 0, (0.2 + leg * 0.9) * wide, 0.19, 0.25 * wide);
 
     /** The spot on the chest at x, y, and which way it looks. */
     const spot = new THREE.Vector3(), out = new THREE.Vector3();
@@ -370,7 +413,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
     };
     const ribs = (points: [number, number][], n: number, flat: number, ...at: [number, number, number, number, number, number]) => // knitted, in two tones, so that it shows on black too
       mesh(collar((_, turn) => points.map(([r, y]) => [r * (1 + 0.022 * Math.cos(turn * n)), y] as [number, number]), 0, (u) => mix(l.top, line, 0.5 + 0.5 * -Math.cos(u * 2 * Math.PI * n + Math.PI * n)), false, n * flat), paint('#ffffff'), trunk, ...at);
-    const pale = lightness(l.top) > 0.6, metal = paint(pale ? '#7d8592' : '#c3c9d1'), teeth = paint(pale ? '#a4abb6' : mix(l.top, '#ffffff', 0.3)), low = l.skirt ? 0.03 : -0.17;
+    const pale = lightness(l.top) > 0.6, metal = paint(pale ? '#7d8592' : '#c3c9d1', SHINY), teeth = paint(pale ? '#a4abb6' : mix(l.top, '#ffffff', 0.3)), low = l.skirt ? 0.03 : -0.17;
 
     if (style === 'sweater') {
       ribs([[hips * 0.98, -0.21], [hips * 1.035, -0.19], [hips * 1.05, -0.12], [hips * 1.035, -0.05], [hips * 0.97, -0.03]], 34, 4, 0, 0, 0, wide, 1, deep);
@@ -419,10 +462,9 @@ export function createAvatar(look: Look, seat: string): Avatar {
       for (let i = 0; i < 5; i++) on(new THREE.CapsuleGeometry(0.012, 0.05, 3, 6), paint(pale), -0.17 + (i - 2) * 0.029, 0.445, 0.022, 1);
     }
 
-    // The lane's star on the chest: which one am I? Like a logo on one side when something runs down the middle.
-    const logo = /zip|shirt/.test(style) || l.neck === 'scarf', size = logo ? 0.72 : style === 'hoodie' ? 0.85 : 1, x = logo ? 0.19 * wide : 0, y = logo ? 0.7 : style === 'hoodie' ? 0.54 : 0.6;
-    on(new THREE.CylinderGeometry(0.155, 0.155, 0.06, 30).rotateX(Math.PI / 2), paint('#fffdf5'), x, y, 0, size);
-    on(starShape(), paint(seat), x, y, 0.026 * size, size);
+    // The lane's animal on the chest: which one am I? Like a logo on one side when something runs down the middle.
+    const logo = /zip|shirt/.test(style) || l.neck === 'scarf', size = logo ? 0.27 : style === 'hoodie' ? 0.32 : 0.37, x = logo ? 0.185 * wide : 0, y = logo ? 0.68 : style === 'hoodie' ? 0.53 : 0.6;
+    sew((u, v) => { front(x + (u - 0.5) * size, y + (v - 0.5) * size); return a.copy(spot).addScaledVector(out, 0.016); });
     torso.add(bake(trunk, matt));
 
     if (l.skirt) {
@@ -453,51 +495,35 @@ export function createAvatar(look: Look, seat: string): Avatar {
     object.add(wrap);
   }
 
-  /** Both are one mesh: they always blink together. */
-  function drawEyes(color: THREE.ColorRepresentation, grownup: boolean) {
-    const pair = new THREE.Group(), dark = paint(color), white = paint('#ffffff');
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Group();
-      mesh(ball(12), dark, eye, 0, 0, 0, 0.125, 0.175, 0.05);
-      mesh(ball(8), white, eye, 0.04, 0.07, 0.04, 0.043);
-      mesh(ball(6), white, eye, -0.035, -0.06, 0.045, 0.02);
-      eye.position.set(s * 0.35 * (grownup ? grownX(0) : 1), 0, 0.9);
-      eye.rotation.y = s * 0.3;
-      pair.add(eye);
-    }
-    eyes = bake(pair, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }));
-    eyes.position.y = 0.02;
-    eyes.castShadow = eyes.receiveShadow = false;
-    head.add(eyes);
-  }
-
   /** Everything here is in head radii, then the whole head is scaled. */
   function drawHead(l: Look) {
-    const all = new THREE.Group(), skin = paint(l.skin), hair = paint(l.hair), covered = l.hat !== 'none', bald = l.hairStyle === 'none' || l.hairStyle === 'sides';
-    const browColor = mix(bald ? l.beardColor : l.hair, '#1c1210', 0.25), brow = paint(Math.abs(lightness(browColor) - lightness(l.skin)) < 0.14 ? mix(browColor, '#000000', 0.7) : browColor);
-    const face = new THREE.SphereGeometry(1, 48, 36), p = face.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, ...skull(p.getX(i), p.getY(i), p.getZ(i)));
-    face.computeVertexNormals();
-    if (l.beard === 'goatee') { // the rest of the jaw is shaved, not bare: a shadow without an edge
-      const bare = new THREE.Color(l.skin), shadow = mix(l.skin, l.beardColor, 0.5), tint: number[] = [];
-      for (let i = 0; i < p.count; i++) {
-        const u = Math.abs(Math.atan2(p.getX(i), p.getZ(i))) / Math.PI, top = lerp(-0.34, 0.06, smoothstep(u, 0.18, 0.42));
-        tint.push(...dummyColor.lerpColors(bare, shadow, smoothstep(top - p.getY(i), -0.04, 0.2) * (1 - smoothstep(u, 0.4, 0.5))).toArray());
-      }
-      face.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
-      mesh(face, paint('#ffffff'), all);
-    } else mesh(face, skin, all);
-    const blush = paint(mix(l.skin, '#e8413c', 0.2)), nose = paint(mix(l.skin, '#d8452f', 0.13));
-    mesh(ball(10), nose, all, 0, -0.17, 0.95, 0.105, 0.085, 0.085);
-    for (const s of [-1, 1]) {
-      if (l.hairStyle !== 'long') {
-        mesh(ball(10), skin, all, s * 0.97, -0.1, -0.02, 0.14, 0.2, 0.12);
-        mesh(ball(8), blush, all, s * 0.99, -0.1, 0.05, 0.07, 0.11, 0.06);
-      }
-      if (l.beard !== 'beard') mesh(ball(10), blush, all, s * 0.56, -0.29, 0.722, 0.15, 0.1, 0.03).rotation.y = s * 0.62;
-      mesh(new THREE.CapsuleGeometry(l.child ? 0.036 : 0.06, l.child ? 0.19 : 0.4, 4, 10), brow, all, s * (l.child ? 0.36 : 0.38), l.child ? 0.33 : 0.305, l.child ? 0.87 : 0.89).rotation.set(-0.35, s * (l.child ? 0 : 0.35), Math.PI / 2 - s * (l.child ? 0.18 : -0.1));
+    const all = new THREE.Group(), skin = paint(l.skin, SKIN), hair = paint(l.hair, HAIR), covered = l.hat !== 'none', bald = l.hairStyle === 'none' || l.hairStyle === 'sides';
+    const browColor = mix(bald ? l.beardColor : l.hair, '#1c1210', 0.25), ovum = new THREE.SphereGeometry(1, 56, 42), p = ovum.attributes.position, tint: number[] = [];
+    // Nothing on a toy is one flat colour: darker under the hat or the hair and under the chin. The rest of a goatee's jaw is shaved: a shadow without an edge.
+    const bare = new THREE.Color(l.skin), shade = mix(l.skin, '#5a1a10', 0.38), shaved = mix(l.skin, l.beardColor, 0.5);
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), u = Math.abs(Math.atan2(p.getX(i), p.getZ(i))) / Math.PI, top = lerp(-0.34, 0.06, smoothstep(u, 0.18, 0.42));
+      dummyColor.copy(bare);
+      if (l.beard === 'goatee') dummyColor.lerp(shaved, smoothstep(top - y, -0.04, 0.2) * (1 - smoothstep(u, 0.4, 0.5)));
+      dummyColor.lerp(shade, Math.max(covered ? smoothstep(y, 0.08, 0.4) : bald ? 0 : 0.75 * smoothstep(y, 0.36, 0.66), 0.8 * smoothstep(-y, 0.72, 1)));
+      tint.push(...dummyColor.toArray());
+      p.setXYZ(i, ...skull(p.getX(i), y, p.getZ(i)));
     }
-    drawEyes('#2a2024', !l.child);
+    ovum.computeVertexNormals();
+    ovum.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+    mesh(ovum, paint('#ffffff', SKIN), all);
+    const dark = lightness(l.skin) < 0.35, blush = paint(mix(l.skin, dark ? '#a02a20' : '#e8413c', 0.2), SKIN), nose = paint(mix(l.skin, dark ? '#8a2a1c' : '#d8452f', 0.13), SKIN);
+    mesh(ball(14), nose, all, 0, -0.17, 0.94, 0.11, 0.088, 0.09);
+    if (l.hairStyle !== 'long') for (const s of [-1, 1]) {
+      mesh(ball(12), skin, all, s * 0.97, -0.1, -0.02, 0.14, 0.2, 0.12);
+      mesh(ball(10), blush, all, s * 0.99, -0.1, 0.05, 0.07, 0.11, 0.06);
+    }
+    const mouthY = l.child ? -0.45 : grownY(-0.45);
+    face = paintFace(faceSpot(!l.child), {
+      eye: new THREE.Color('#231a1f'), lips: mix(l.skin, '#7a1420', dark ? 0.6 : 0.72).lerp(dummyColor.set('#ff8a80'), dark ? 0.32 : 0),
+      brow: Math.abs(lightness(browColor) - lightness(l.skin)) < 0.14 ? mix(browColor, '#000000', 0.7) : browColor, cheeks: mix(l.skin, dark ? '#d0402c' : '#ff5a50', dark ? 0.5 : 0.75),
+    }, { grownup: !l.child, beard: l.beard === 'beard', mouthY, eyeX: l.child ? 0.35 : 0.35 * grownX(0) });
+    head.add(face.mesh);
 
     // Heights of the hair's edge: over the forehead, round the ear, down to the nape.
     const line = (front: number, ear: number, nape: number) => (u: number) => (u < 0.46 ? lerp(front, ear, smoothstep(u, 0.2, 0.46)) : lerp(ear, nape, smoothstep(u, 0.55, 0.8)));
@@ -507,32 +533,41 @@ export function createAvatar(look: Look, seat: string): Avatar {
       mesh(shell(0.032, (u) => (u < 0.55 ? lerp(0.2, 0.52, smoothstep(u, 0.32, 0.5)) : lerp(0.52, 0.4, smoothstep(u, 0.55, 1))), (u) => (u < 0.42 ? lerp(0, -0.14, smoothstep(u, 0.32, 0.4)) : u < 0.52 ? lerp(-0.14, 0.11, smoothstep(u, 0.42, 0.48)) : lerp(0.11, -0.8, smoothstep(u, 0.53, 0.82))),
         { from: 0.32, to: 1.68, tint: (_, v) => new THREE.Color().lerpColors(thin, full, smoothstep(Math.min(v, (1 - v) * 1.4), 0.02, 0.32)) }), paint('#ffffff'), all);
     } else if (l.hairStyle === 'short') {
-      mesh(shell(0.09, crown, line(covered ? 0.66 : 0.6, 0.02, -0.6), { puff: (u, v) => (covered ? 0 : 0.035 * Math.sin(u * 40 + v * 6) * smoothstep(v, 0.2, 0.7)) }), hair, all);
-      if (!covered) for (let i = 0; i < 5; i++) { // a fringe swept to one side
-        const u = i / 4, lock = mesh(ball(9), hair, all, -0.5 + u * 0.98, 0.71 - Math.abs(u - 0.35) * 0.26, 0.69 - (u - 0.5) ** 2 * 0.9, 0.27, 0.13, 0.15);
-        lock.rotation.set(-0.4, 0, 0.42 - u * 0.8);
-      }
+      // One cap of hair in broad locks, swept to one side over the forehead.
+      const lock = (half: number, v: number) => { const k = half * 8.5 + 0.2 + (1 - v) * 1.3, t = (k - Math.floor(k)) * 2 - 1; return 1 - t * t; }, edge = line(covered ? 0.68 : 0.6, 0.02, -0.6);
+      mesh(shell(covered ? 0.08 : 0.1, crown, (u, half) => edge(u) - (covered ? 0 : (0.05 + 0.1 * lock(half, 1)) * (1 - smoothstep(u, 0.2, 0.36)) - 0.12 * Math.exp(-(((half + 0.17) / 0.09) ** 2))),
+        { puff: (u, v, half) => (covered ? 0 : 0.055 * lock(half, v) * smoothstep(v, 0.12, 0.6) + 0.07 * (1 - smoothstep(u, 0.1, 0.4)) * smoothstep(v, 0.3, 0.75)), fine: 110 }), hair, all);
     } else if (l.hairStyle === 'long') {
-      mesh(shell(0.1, crown, (u) => lerp(covered ? 0.66 : 0.6, -1.32, smoothstep(u, 0.2, 0.34)), { puff: (u, v) => 0.01 + 0.1 * smoothstep(v, 0.45, 0.85) + 0.012 * Math.sin(u * 60), hang: true }), hair, all);
-      if (!covered) for (const s of [-1, 1]) mesh(ball(12), hair, all, s * 0.38, 0.72, 0.6, 0.46, 0.15, 0.2).rotation.set(-0.45, s * 0.35, -s * 0.42);
+      // Parted on one side, falling past the cheeks in soft strands.
+      mesh(shell(0.12, crown, (u, half) => lerp(covered ? 0.68 : lerp(0.84, 0.4, smoothstep(Math.abs(half + 0.09), 0, 0.2)), -1.32 - 0.05 * Math.sin(half * 21), smoothstep(u, 0.19, 0.3)),
+        { puff: (u, v, half) => 0.1 * smoothstep(v, 0.45, 0.85) + 0.016 * Math.sin(half * 34 + v * 2.4) * smoothstep(v, 0.15, 0.5) - 0.05 * Math.exp(-(((half + 0.09) / 0.035) ** 2)) * (1 - smoothstep(u, 0.3, 0.6)), hang: true, fine: 100 }), hair, all);
     } else if (l.hairStyle === 'curly') {
-      mesh(shell(0.1, crown, line(0.62, -0.05, -0.55)), hair, all);
-      for (let i = 0; i < 90; i++) {
-        const y = 1 - (i / 89) * 1.5, r = Math.sqrt(Math.max(0, 1 - y * y)), turn = i * 2.39996, z = Math.sin(turn) * r;
-        if ((z > 0.1 && y < 0.58) || (covered && y > 0.12)) continue; // leave the face, and room for the hat
-        mesh(ball(7), hair, all, Math.cos(turn) * r * 1.1, y * 1.1, z * 1.08 - 0.03, 0.2 + (i % 3) * 0.035);
+      mesh(shell(0.12, crown, line(0.62, -0.05, -0.55)), paint(mix(l.hair, '#000000', 0.3), HAIR), all);
+      for (let i = 0; i < 58; i++) {
+        const y = 1 - (i / 57) * 1.5, r = Math.sqrt(Math.max(0, 1 - y * y)), turn = i * 2.39996, z = Math.sin(turn) * r, big = 0.28 + ((i * 7) % 5) * 0.024;
+        if ((z > 0.1 && y < 0.56) || (covered && y > 0.12)) continue; // leave the face, and room for the hat
+        mesh(ball(9), hair, all, Math.cos(turn) * r * 1.02, y * 1.02, z * 1.0 - 0.03, big, big * 0.92, big);
       }
     }
-    const cloth = paint(l.hatColor), trim = paint(mix(l.hatColor, '#ffffff', 0.25));
+    const cloth = paint(l.hatColor, WOOL), trim = paint(mix(l.hatColor, '#ffffff', 0.25), WOOL);
     if (l.hat === 'cap') {
-      const cap = new THREE.Group();
-      mesh(new THREE.SphereGeometry(1.13, 34, 14, 0, Math.PI * 2, 0, 1.5), cloth, cap, 0, 0, 0, 1, 0.98, 1);
-      mesh(ball(8), trim, cap, 0, 1.12, 0, 0.1, 0.05, 0.1);
-      for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(1.135, 0.012, 5, 40, Math.PI - 0.16).rotateZ(0.08), trim, cap, 0, 0, 0, 1, 0.98, 1).rotation.y = (i / 3) * Math.PI;
-      const peak = mesh(ball(16), trim, cap, 0, 0.1, 0.98, 0.8, 0.07, 0.72);
-      peak.rotation.x = 0.32; // tipped down, or nobody sees it from the front
-      cap.rotation.x = -0.1;
-      cap.position.y = 0.26;
+      const cap = new THREE.Group(), top = new THREE.SphereGeometry(1.12, 48, 18, 0, Math.PI * 2, 0, 1.62), q = top.attributes.position;
+      for (let i = 0; i < q.count; i++) { // six panels, a little full, flatter on top
+        const full = 1 + 0.012 * Math.abs(Math.sin(Math.atan2(q.getZ(i), q.getX(i)) * 3)) * smoothstep(1.12 - q.getY(i), 0.05, 0.5);
+        q.setXYZ(i, q.getX(i) * full, q.getY(i) * (q.getY(i) > 0 ? 0.9 : 1), q.getZ(i) * full);
+      }
+      top.computeVertexNormals();
+      mesh(top, cloth, cap);
+      const line = paint(seam(l.hatColor, 0.18), WOOL);
+      mesh(ball(8), line, cap, 0, 1.01, 0, 0.085, 0.045, 0.085);
+      for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(1.122, 0.009, 5, 40, Math.PI - 0.1).rotateZ(0.05), line, cap, 0, 0, 0, 1, 0.9, 1).rotation.y = (i / 3) * Math.PI;
+      // The peak grows out of the front, bent over from side to side, and dips so that it shows from the front.
+      mesh(sheet(30, 14, (u, v) => {
+        const side = (u - 0.5) * 2, turn = side * 1.12, under = v > 0.5, out = 1 - Math.abs(v - 0.5) * 2, far = 1.07 + 0.62 * out * Math.sqrt(Math.max(0, 1 - Math.abs(side) ** 2.6));
+        return [Math.sin(turn) * (1.07 + (far - 1.07) * 0.55), 0.04 - 0.34 * (far - 1.07) - 0.2 * side * side * (0.35 + out) + (under ? -0.026 : 0.026) * (1 - out ** 6), Math.cos(turn) * 1.07 + (far - 1.07)];
+      }), paint(mix(l.hatColor, '#000000', 0.08), WOOL), cap);
+      cap.rotation.x = -0.12;
+      cap.position.y = 0.3;
       all.add(cap);
     } else if (l.hat === 'beanie') {
       const wool = new THREE.SphereGeometry(1.13, 96, 18, 0, Math.PI * 2, 0, 1.5), q = wool.attributes.position;
@@ -555,7 +590,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
       all.add(beanie);
     }
     if (l.glasses) {
-      const frame = paint('#1d1d26'), square = l.frames === 'square', w = square ? 0.35 : 0.29, h = square ? 0.2 : 0.28, corner = square ? 4.5 : 2, thick = 0.025, far = square ? 0.415 : 0.375;
+      const frame = paint('#1d1d26', SHINY), square = l.frames === 'square', w = square ? 0.35 : 0.29, h = square ? 0.2 : 0.28, corner = square ? 4.5 : 2, thick = 0.025, far = square ? 0.415 : 0.375;
       const bend = (x: number) => 1.045 - 0.36 * x * x, middle = 0.02; // they follow the face
       const rim = (t: number): [number, number] => { const r = 1 / (Math.abs(Math.cos(t) / w) ** corner + Math.abs(Math.sin(t) / h) ** corner) ** (1 / corner); return [Math.cos(t) * r, Math.sin(t) * r]; };
       for (const s of [-1, 1]) {
@@ -567,41 +602,27 @@ export function createAvatar(look: Look, seat: string): Avatar {
       mesh(new THREE.CapsuleGeometry(0.026, 2 * (far - w), 3, 8), frame, all, 0, 0.08, 1.045).rotation.z = Math.PI / 2;
     }
     if (l.beard !== 'none') {
-      const beard = paint(l.beardColor), full = l.beard === 'beard';
+      const beard = paint(l.beardColor, HAIR), full = l.beard === 'beard';
       // The mouth lies in a bay between the moustache and the chin. A full beard climbs on along the jaw to the ears, the cheeks stay free.
-      const bay = (u: number) => -0.37 - 0.27 * Math.sqrt(Math.max(0, 1 - (u / 0.108) ** 2)), hairs = (u: number) => 0.007 * Math.sin(u * 150);
-      if (full) mesh(shell(0.045, (u) => (u < 0.2 ? bay(u) : lerp(-0.37, 0.09, smoothstep(u, 0.23, 0.44))), (u) => (u < 0.4 ? lerp(-0.985, -0.66, smoothstep(u, 0.24, 0.4)) : lerp(-0.66, 0.02, smoothstep(u, 0.4, 0.47))),
-        { puff: (u, v) => 0.06 * Math.sin(v * Math.PI) * (1 - smoothstep(u, 0, 0.3)) + hairs(u), from: -0.47, to: 0.47 }), beard, all);
+      const bay = (u: number) => -0.38 - 0.31 * Math.sqrt(Math.max(0, 1 - (u / 0.112) ** 2)), hairs = (u: number, v: number) => 0.012 * Math.sin(u * 52 + v * 2);
+      if (full) mesh(shell(0.075, (u) => (u < 0.2 ? bay(u) : lerp(-0.37, 0.09, smoothstep(u, 0.23, 0.44))), (u) => (u < 0.4 ? lerp(-0.985, -0.66, smoothstep(u, 0.24, 0.4)) : lerp(-0.66, 0.02, smoothstep(u, 0.4, 0.47))),
+        { puff: (u, v) => 0.06 * Math.sin(v * Math.PI) * (1 - smoothstep(u, 0, 0.3)) + hairs(u, v), from: -0.47, to: 0.47 }), beard, all);
       else if (l.beard === 'goatee') {
-        mesh(shell(0.045, (u) => bay(u) - 0.5 * smoothstep(u, 0.15, 0.25), () => -0.98,
-          { puff: (u, v) => 0.06 * Math.sin(v * Math.PI) * (1 - smoothstep(u, 0, 0.25)) + hairs(u), from: -0.25, to: 0.25 }), beard, all);
+        mesh(shell(0.075, (u) => bay(u) - 0.5 * smoothstep(u, 0.15, 0.25), () => -0.98,
+          { puff: (u, v) => 0.06 * Math.sin(v * Math.PI) * (1 - smoothstep(u, 0, 0.25)) + hairs(u, v), from: -0.25, to: 0.25 }), beard, all);
       }
-      const joined = l.beard !== 'moustache';
-      for (const s of [-1, 1]) mesh(ball(10), beard, all, s * (joined ? 0.18 : 0.16), joined ? -0.315 : -0.3, joined ? 0.94 : 0.965, joined ? 0.25 : 0.2, joined ? 0.062 : 0.072, 0.07).rotation.set(0, s * 0.25, -s * (joined ? 0.24 : 0.28));
+      // The moustache: one piece, fullest beside the nose, thin at its ends.
+      const joined = l.beard !== 'moustache', long = joined ? 0.4 : 0.36, on = faceSpot(false);
+      mesh(sheet(40, 10, (u, v) => {
+        const t = u * 2 - 1, turn = v * 2 * Math.PI, thick = 0.004 + 0.085 * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)) * (1 - 0.3 * Math.exp(-((t / 0.13) ** 2))), at = on(t * long, -0.31 - 0.13 * Math.abs(t) ** 1.7);
+        return [at.x + t * Math.cos(turn) * -0.02, at.y - Math.sin(turn) * thick * 0.9, at.z + Math.cos(turn) * thick * 0.8 + 0.02];
+      }), beard, all);
     }
 
-    const whole = bake(all, soft('#ffffff', { vertexColors: true, side: THREE.DoubleSide }));
+    const whole = bake(all, soft('#ffffff', { vertexColors: true, side: THREE.DoubleSide }, face.jaw));
     if (!l.child) grow(whole.geometry);
     whole.receiveShadow = false; // a hat's shadow over the eyes, or the nose's over the mouth, only looks like dirt
     head.add(whole);
-
-    const lips = mix(l.skin, '#7a1420', 0.75), z = 0.945, down = (y: number) => (l.child ? y : grownY(y));
-    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.2, 0.05, -0.03), new THREE.Vector3(0, -0.13, 0.05), new THREE.Vector3(0.2, 0.05, -0.03));
-    calm = mesh(new THREE.TubeGeometry(curve, 14, 0.026, 6), new THREE.MeshBasicMaterial({ color: lips }), head, 0, down(-0.45), z - 0.025);
-    const open = new THREE.Shape(), mouth = new THREE.Group();
-    open.moveTo(-0.27, 0);
-    open.quadraticCurveTo(0, -0.07, 0.27, 0);
-    open.bezierCurveTo(0.25, -0.24, 0.12, -0.34, 0, -0.34);
-    open.bezierCurveTo(-0.12, -0.34, -0.25, -0.24, -0.27, 0);
-    const teeth = new THREE.Shape([new THREE.Vector2(-0.22, -0.018), new THREE.Vector2(0, -0.04), new THREE.Vector2(0.22, -0.018), new THREE.Vector2(0.2, -0.085), new THREE.Vector2(0, -0.105), new THREE.Vector2(-0.2, -0.085)]);
-    mesh(new THREE.ShapeGeometry(open, 12), paint('#6d1a28'), mouth);
-    mesh(new THREE.ShapeGeometry(teeth), paint('#ffffff'), mouth, 0, 0, 0.004);
-    mesh(new THREE.CircleGeometry(0.12, 18), paint('#ef6f78'), mouth, 0, -0.25, 0.004, 1.1, 0.6, 1);
-    laugh = bake(mouth, new THREE.MeshBasicMaterial({ vertexColors: true }));
-    laugh.position.set(0, down(-0.38), z + 0.005);
-    laugh.rotation.x = 0.32;
-    laugh.castShadow = calm.castShadow = false;
-    head.add(laugh);
   }
 
   function stretch(o: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
@@ -622,7 +643,8 @@ export function createAvatar(look: Look, seat: string): Avatar {
       if (on) drawMystery();
       else dress(worn);
     },
-    update(joints, x, joy, dt, looks = null) {
+    setBusy(on) { busy = on; },
+    update(joints, x, joy, dt, looks = null, seen = null) {
       const mid = (p: Point, q: Point) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
       const chest = mid(joints.leftShoulder, joints.rightShoulder), hips = mid(joints.leftHip, joints.rightHip);
       for (const n of Object.keys(joints) as JointName[]) {
@@ -631,11 +653,22 @@ export function createAvatar(look: Look, seat: string): Avatar {
         const inFront = /Hand|Elbow/.test(n) && p.y < chest.y + 0.9 && p.y > hips.y - 0.3 ? Math.exp(-(((p.x - chest.x) / 0.45) ** 2)) * (n.endsWith('Hand') ? (p.y > chest.y + 0.1 ? 0.8 : 0.52) : 0.3) : 0;
         (at[n] ??= new THREE.Vector3()).set(x + p.x, n.endsWith('Foot') ? Math.max(0.15, p.y) : p.y, n.endsWith('Hand') ? 0.08 + inFront : inFront);
       }
-      for (const l of limbs) stretch(l.mesh, at[l.a], at[l.b]);
-      if (balls) {
-        for (let i = 0; i < knobs.length; i++) balls.setMatrixAt(i, matrix.makeScale(knobs[i].r, knobs[i].r, knobs[i].r).setPosition(at[knobs[i].at]));
-        balls.instanceMatrix.needsUpdate = true;
+      for (const { kind, s, points } of bones) {
+        const out = s === 'left' ? -1 : 1;
+        if (kind === 'Arm') {
+          points[0].set(x + chest.x + out * 0.08, chest.y - 0.13, 0);
+          points[1].copy(at[`${s}Shoulder`]).x -= out * 0.025;
+          points[1].y -= 0.035;
+          points[2].copy(at[`${s}Elbow`]);
+          points[3].copy(at[`${s}Hand`]);
+        } else {
+          points[0].set(x + hips.x + out * 0.05, hips.y + 0.04, 0);
+          points[1].copy(at[`${s}Hip`]).y -= 0.03;
+          points[2].copy(at[`${s}Knee`]);
+          points[3].copy(at[`${s}Foot`]).y += 0.05;
+        }
       }
+      limbs?.update();
       for (const f of feet) { f.mesh.position.copy(at[f.at]); f.mesh.rotation.set(Math.min(0.5, Math.max(0, at[f.at].y - 0.15) * 1.5), f.at === 'leftFoot' ? -0.3 : 0.3, 0); }
       for (const s of ['left', 'right'] as const) {
         hands[s].position.copy(at[`${s}Hand`]);
@@ -658,16 +691,17 @@ export function createAvatar(look: Look, seat: string): Avatar {
       stretch(neck, a, b);
       if (wrap) { wrap.position.set(x + chest.x, chest.y, 0.01); wrap.quaternion.setFromUnitVectors(Y, along.subVectors(b, a).normalize()); }
 
-      if ((blinkIn -= dt) < 0) blinkIn = 1.5 + Math.random() * 3.5;
-      eyes.scale.y = blinkIn < 0.12 ? 0.12 : 1;
       glow.value += dt;
-      if (mystery) { eyes.position.x = Math.sin(glow.value * 1.3) * 0.07; fly(x + hips.x, 0.1, head.position.y + R * 0.9); } // it watches what flies round it
-      smile += (joy - smile) * Math.min(1, dt * 12);
-      if (laugh && calm) {
-        laugh.visible = smile > 0.12;
-        calm.visible = !laugh.visible;
-        laugh.scale.set(0.8 + smile * 0.25, 0.3 + smile * 0.8, 1);
-      }
+      if ((blinkIn -= dt) < 0) blinkIn = 1.5 + Math.random() * 3.5;
+      // The player's own face, or without one a face that blinks and is glad by itself.
+      const blink = blinkIn < 0.12 ? 1 : 0, m = seen ?? { left: blink, right: blink, mouth: joy * 0.85, smile: joy, brows: joy * 0.4 }, wander = mystery ? 0.07 : 0.008;
+      face?.set(
+        mood.left.follow(m.left, dt, 45), mood.right.follow(m.right, dt, 45), Math.max(0, mood.mouth.follow(m.mouth, dt, 26)),
+        mood.smile.follow(m.smile > 0 ? 0.3 + 0.7 * m.smile : 0.3 + 1.2 * m.smile, dt, 14), mood.brows.follow(m.brows, dt, 14), // at rest a friendly face
+        Math.sin(glow.value * 1.3) * wander + head.rotation.y * 0.045, -head.rotation.x * 0.04);
+      crowd += ((busy || mystery ? 1 : 0) - crowd) * Math.min(1, dt * 4);
+      if (crowd > 0.01) { if (!swarm.children.length) drawSwarm(); fly(x + hips.x, 0.1, head.position.y + R * 0.9); }
+      swarm.visible = crowd > 0.01;
       looked = Math.max(0, looked - dt * 2.5); // a new look arrives with a little bounce
       head.scale.setScalar(R * (1 + Math.sin(looked * Math.PI) * 0.18));
     },

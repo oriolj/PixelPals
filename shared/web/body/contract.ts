@@ -7,7 +7,7 @@
  * Each player stands in a LANE, an equal vertical slice of the picture, lane 0 on the left of the TV.
  * There is one tracker per lane: MediaPipe asked for three people in one picture finds only the biggest.
  */
-import type { Face } from './face.ts';
+import type { FaceSeen } from './face.ts';
 import { headOf, type Head } from './head.ts';
 
 export const JOINTS = [
@@ -32,7 +32,7 @@ export const BONES: readonly [JointName, JointName][] = [
 /** `sure` 0..1: how sure the tracker is that the joint is in the picture and not hidden. */
 export interface Joint { x: number; y: number; sure: number }
 /** `head`, `face`: only when they are seen. */
-export type Body = Record<JointName, Joint> & { head?: Head; face?: Face };
+export type Body = Record<JointName, Joint> & { head?: Head; face?: FaceSeen };
 /** Below this a joint is a guess: do not draw it or act on it. */
 export const SURE = 0.5;
 
@@ -60,6 +60,20 @@ export function toBody(marks: readonly { x: number; y: number; visibility?: numb
   const head = headOf(marks, ratio * slice.width);
   if (head) body.head = { ...head, x: 1 - slice.x - head.x * slice.width };
   return body;
+}
+
+/** A square of the camera's own picture (not mirrored): the middle as 0..1 of the picture, the side in its pixels. */
+export interface Box { x: number; y: number; size: number }
+/** From ear to ear, in pixels of the camera. Nearer the edge of what can be read: a blink is lost in the noise. */
+const FACE_LEAST = 24;
+/** Where to look for the face of the same landmarks as in `toBody`. null: not facing the camera, or too far to read. `width`, `height`: of the whole picture. */
+export function faceBox(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number, over: number, width: number, height: number): Box | null {
+  const [nose, earL, earR, a, b] = [marks[0], marks[7], marks[8], marks[11], marks[12]], slice = sliceOf(lane, lanes, 1, over);
+  if ([nose, a, b].some((m) => (m.visibility ?? 0) < SURE)) return null;
+  const far = (p: typeof nose, q: typeof nose) => Math.hypot((p.x - q.x) * slice.width * width, (p.y - q.y) * height);
+  const head = Math.max(far(earL, earR), far(a, b) * 0.38); // from the side the ears are close together
+  if (head < FACE_LEAST) return null;
+  return { x: slice.x + ((nose.x + earL.x + earR.x) / 3) * slice.width, y: (nose.y + earL.y + earR.y) / 3, size: head * 2.4 };
 }
 
 /** Closer than this (in torso lengths, middle to middle) two bodies are one person seen from two lanes. */

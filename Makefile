@@ -58,6 +58,10 @@ $(POSE_MODEL):
 	@curl -fsSLo $@.part https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
 	@echo "$(POSE_SHA256)  $@.part" | sha256sum -c --quiet && mv $@.part $@
 
+# Blinks, mouths and smiles (Google's Face Landmarker with expression scores, 4 MB).
+FACE_MODEL    := .tools/models/face_landmarker.task
+$(FACE_MODEL): URL := https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+$(FACE_MODEL): SHA := 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
 # What the camera reads an avatar from (shared/web/body/look): 368 MB, so only for the pages that use it.
 PARTS_MODEL   := .tools/models/selfie_multiclass_256x256.tflite
 WORDS_MODEL   := .tools/models/clip_vit_b32_image.tflite
@@ -65,18 +69,18 @@ $(PARTS_MODEL): URL := https://storage.googleapis.com/mediapipe-models/image_seg
 $(PARTS_MODEL): SHA := c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0
 $(WORDS_MODEL): URL := https://huggingface.co/mlboydaisuke/clip-vit-b32-litert/resolve/e8818330cc5d972143b875d3185d57aef5490907/clip_image_encoder.tflite
 $(WORDS_MODEL): SHA := 554a15497738b986b08a5f81f5bc910e08be32cd47005b77fcf9eb960e64fcde
-$(PARTS_MODEL) $(WORDS_MODEL):
+$(PARTS_MODEL) $(WORDS_MODEL) $(FACE_MODEL):
 	@mkdir -p $(@D)
-	@echo -e "$(C)Look model -> $@$(R)"
+	@echo -e "$(C)Model -> $@$(R)"
 	@curl -fsSLo $@.part $(URL)
 	@echo "$(SHA)  $@.part" | sha256sum -c --quiet && mv $@.part $@
 
 look-models: $(PARTS_MODEL) $(WORDS_MODEL) ## Download the models that dress an avatar from the camera (368 MB)
 
-mirror: setup-web $(POSE_MODEL) ## Try body tracking in this room: camera, lanes, skeletons, delay (ARGS="--windowed")
+mirror: setup-web $(POSE_MODEL) $(FACE_MODEL) ## Try body tracking in this room: camera, lanes, skeletons, delay (ARGS="--windowed")
 	@shared/web/body/start.sh mirror $(ARGS)
 
-playground: setup-web $(POSE_MODEL) look-models ## Bubble playground: a small game that tries the whole body-tracking stack (ARGS="--windowed")
+playground: setup-web $(POSE_MODEL) $(FACE_MODEL) look-models ## Bubble playground: a small game that tries the whole body-tracking stack (ARGS="--windowed")
 	@shared/web/body/start.sh playground $(ARGS)
 
 setup: setup-tools setup-web ## Shared tools (Godot, Python, web), then set up every built game

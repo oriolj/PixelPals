@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Body } from '../contract.ts';
+import { JOINTS, type Body, type Joint, type JointName } from '../contract.ts';
 import { HIPS, Puppet, TOY_LEGS } from '../puppet.ts';
 import { scriptedBody, type Puppeteer } from '../scripted.ts';
 
@@ -14,8 +14,9 @@ function play(seconds: number, move: (t: number) => Puppeteer, change: (b: Body)
 }
 const jumps = (poses: { jumped: boolean }[]) => poses.filter((p) => p.jumped).length;
 const hop = (t: number, from: number, high = 0.5, long = 0.45) => (t > from && t < from + long ? high * Math.sin(((t - from) / long) * Math.PI) : 0);
+const eachJoint = (b: Body, change: (j: Joint, n: JointName) => Joint): Body => ({ ...b, ...Object.fromEntries(JOINTS.map((n) => [n, change(b[n], n)])) });
 /** The same movement seen as a smaller person, further away. */
-const small = (b: Body) => Object.fromEntries(Object.entries(b).map(([n, j]) => [n, { ...j, x: 0.5 + (j.x - 0.5) * 0.5, y: 0.7 + (j.y - 0.7) * 0.5 }])) as Body;
+const small = (b: Body) => eachJoint(b, (j) => ({ ...j, x: 0.5 + (j.x - 0.5) * 0.5, y: 0.7 + (j.y - 0.7) * 0.5 }));
 
 it('a child and an adult doing the same get the same pose', () => {
   const move = (t: number) => ({ right: { x: 0.6, y: 0.8 }, lift: hop(t, 1) });
@@ -48,7 +49,7 @@ it('stands with feet on the ground, also when the legs cannot be seen', () => {
 });
 
 it('short legs stand on the ground too, and lift off it in a jump', () => {
-  const short = (b: Body): Body => { const hip = b.leftHip.y; return Object.fromEntries(Object.entries(b).map(([n, j]) => [n, /Knee|Foot/.test(n) ? { ...j, y: hip + (j.y - hip) * 0.6 } : j])) as Body; };
+  const short = (b: Body): Body => { const hip = b.leftHip.y; return eachJoint(b, (j, n) => (/Knee|Foot/.test(n) ? { ...j, y: hip + (j.y - hip) * 0.6 } : j)); };
   const poses = play(2, (t) => ({ lift: hop(t, 1) }), short);
   expect(poses[20].joints.leftFoot.y).toBeLessThan(0.05);
   expect(Math.max(...poses.map((p) => p.joints.leftFoot.y))).toBeGreaterThan(0.3);

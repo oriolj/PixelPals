@@ -53,7 +53,7 @@ const players = new Players({ seatCount: 4 });
 const audio = createAudio();
 const view = createView(document.querySelector<HTMLCanvasElement>('#game')!);
 const live = options.demo === null; // demos and captures need no camera
-const tracker = live ? new BodyTracker(lanes, query.get('delegate') === 'CPU' ? 'CPU' : 'GPU') : null;
+const tracker = live ? new BodyTracker(lanes, query.get('delegate') === 'CPU' ? 'CPU' : 'GPU', query.has('nofaces') ? null : query.get('faces') === 'GPU' ? 'GPU' : 'CPU') : null;
 /** What a player wears until the camera has looked. */
 const plain = (lane: number): Look => ({ ...PLAIN, top: LANE_COLORS[lane] });
 const dresser = live && !query.has('nolook') ? new Dresser((lane, look) => {
@@ -143,7 +143,10 @@ run<Event>({
     clock += dt;
     if (tracker && dresser) {
       dresser.update(performance.now() / 1000, tracker.bodies, tracker.video);
-      for (let lane = 0; lane < lanes; lane++) view.setMystery(lane, !!tracker.bodies[lane] && dresser.looking(lane));
+      for (let lane = 0; lane < lanes; lane++) {
+        view.setMystery(lane, !!tracker.bodies[lane] && dresser.looking(lane));
+        view.setBusy(lane, !!tracker.bodies[lane] && dresser.unfinished(lane));
+      }
     }
   },
   running: () => true,
@@ -172,7 +175,7 @@ run<Event>({
     bot = true;
     setLanes(lanes);
   },
-}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), trouble, remotes: [...held], strain: view.strain, looks: view.looks }), tracker } });
+}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), faces: tracker?.faces?.stats, trouble, remotes: [...held], strain: view.strain, looks: view.looks }), tracker } });
 
 /**
  * The runtime lowers the picture's quality when the GAME is slow. On a shared GPU the game stays at 60 and the
