@@ -7,6 +7,7 @@
  *   kb:0      WASD + Left Shift / Tab, Q back, Esc start
  *   kb:1      arrows + Enter / Right Ctrl / Right Shift, Backspace back, P start
  *   kb:2      Space and every key nobody else owns (the toddler block)
+ *   wii:<n>   a Wii Remote (wiimotes.ts feeds it; Minus + Plus is its quit combo)
  *   demo:<n>  scripted input (demos, captures, tests)
  * Games ask per SEAT, never per device, so all of them share one code path.
  */
@@ -114,6 +115,10 @@ export class Players {
       const st = { ...NOBODY, ...s };
       Object.assign(st, circle(st.x, st.y));
       st.any = s.any ?? (st.a || st.b || st.start || st.back);
+      if (device.startsWith('wii:')) { // a person's hands: the same care as a pad's
+        this.combos.set(device, st.back && st.start);
+        st.start = this.lateStart(device, st, dtSeconds);
+      }
       this.now.set(device, st);
     }
     for (const device of this.joining) if (!this.holding(device)) this.joining.delete(device);
@@ -215,6 +220,13 @@ export class Players {
     else this.scripted.delete(device);
   }
 
+  /** A device driven by setScripted is gone for good: its seat is free again. */
+  unplug(device: string): void {
+    this.clearScripted(device);
+    this.now.delete(device);
+    this.unplugged(device);
+  }
+
   // --------------------------------------------------------------- seats
 
   private seatOf(device: string): number { return this.seats.indexOf(device); }
@@ -259,7 +271,7 @@ export class Players {
   deviceKind(seat: number): 'pad' | 'keys' | 'demo' | null {
     const d = this.seats[seat];
     if (!d) return null;
-    return d.startsWith('pad:') ? 'pad' : d.startsWith('kb:') ? 'keys' : 'demo';
+    return d.startsWith('pad:') || d.startsWith('wii:') ? 'pad' : d.startsWith('kb:') ? 'keys' : 'demo';
   }
 
   rumble(seat: number, strong: number, weak: number, ms: number): void {

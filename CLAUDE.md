@@ -25,7 +25,7 @@ shared/
   godot/autoload/     players.gd (seats + input + the Back+Start quit combo), art.gd (sprite loader), sfx.gd (sound),
                       extras.gd (optional contest, helper switch)
   tools/shots.py      frame-capture inspection sheet
-  web/                the same blocks for Three.js games: input, audio, TV host, capture tools
+  web/                the same blocks for Three.js games: input, audio, TV host, capture tools, body tracking
 games/<slug>/         one game each
   PLAN.md             the plan (every game except the first, pixelpals, has one; built games keep it as history)
   CLAUDE.md, AGENTS.md -> CLAUDE.md, README.md, Makefile   (built games)
@@ -39,6 +39,7 @@ adventures/           point-and-click adventures the family plays together (not 
 launcher/             the TV game picker (Godot, 1080p): make launcher; see launcher/CLAUDE.md
   tools/covers.py     make covers: each committed game's cover.png from its demo capture
 docs/ideas.md         index of every game idea and its status
+docs/body-games.md    body-tracked (Kinect style) games: stack, measurements, traps
 USER_TODO.md          what only Oriol can do (playtests, listening, pads)
 ```
 
@@ -75,6 +76,9 @@ need both of them. No separate scores, no competition for the same thing. No gam
   2026-12-23, first game [Giant Snowball](games/giant-snowball/CLAUDE.md)). A web game
   has a pure simulation, a view and a typed contract between them, runs offline, and
   plays on the TV through `shared/web/host/play.mjs`. The Godot rules below are for Godot games.
+- **Body-tracked games** (camera, Wii Remotes): read [docs/body-games.md](docs/body-games.md) first, and write
+  everything learned back into it in the same turn (Oriol, 2026-12-30). Never commit a picture or a
+  recording from the camera.
 - **Pads always work.** Test with real virtual pads (`make -C games/giant-snowball pads`),
   not only scripted input. A browser shows a pad only after its first button press.
 - **Godot 4.7 with GDScript**, pinned in the root Makefile. No Godot 3 APIs.

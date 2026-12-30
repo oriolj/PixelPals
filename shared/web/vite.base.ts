@@ -15,6 +15,7 @@ export function gameConfig(configUrl: string) {
     resolve: { alias: { '@shared': shared } },
     server: { host: '127.0.0.1', fs: { allow: [root] } },
     build: { target: 'es2023', chunkSizeWarningLimit: 2000 },
+    worker: { format: 'es' },
     test: { include: ['tests/**/*.test.ts'] },
   });
 }

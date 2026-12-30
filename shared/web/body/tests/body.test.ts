@@ -1,0 +1,66 @@
+import { expect, it } from 'vitest';
+import { JOINTS, oneLaneEach, sliceOf, toBody, type Body } from '../contract.ts';
+import { Stats } from '../stats.ts';
+
+const marks = (x: number, y = 0.5) => Array.from({ length: 33 }, () => ({ x, y, visibility: 0.9 }));
+const answer = (ms: number, ...present: boolean[]) => ({
+  bodies: present.map((p, i) => (p ? toBody(marks(0.5), i, present.length) : null)), capturedAt: ms - 60, doneAt: ms, tookMs: 20,
+});
+
+it('lane 0 is the left of the TV, so the right of the camera picture', () => {
+  expect(sliceOf(0, 3, 1200)).toEqual({ x: 800, width: 400 });
+  expect(sliceOf(2, 3, 1200)).toEqual({ x: 0, width: 400 });
+});
+
+it('a point in a slice lands where a mirror shows it', () => {
+  for (const lanes of [1, 2, 3, 4]) for (let lane = 0; lane < lanes; lane++) {
+    const slice = sliceOf(lane, lanes, 1200);
+    const inPicture = (slice.x + 0.25 * slice.width) / 1200;
+    const body = toBody(marks(0.25, 0.7), lane, lanes);
+    for (const name of JOINTS) {
+      expect(body[name].x).toBeCloseTo(1 - inPicture);
+      expect(body[name].y).toBe(0.7);
+    }
+  }
+});
+
+/** A body standing at x with a torso 0.25 high, in a 16:9 picture. */
+function person(x: number, sure = 0.9): Body {
+  const body = toBody(marks(0.5), 0, 1);
+  for (const name of JOINTS) body[name] = { x, y: name.endsWith('Shoulder') ? 0.3 : 0.55, sure };
+  return body;
+}
+const lanesOf = (bodies: (Body | null)[], had: boolean[] = []) => oneLaneEach(bodies, had, 16 / 9).map((b) => !!b);
+
+it('somebody on the line is in one lane, and does not flicker between two', () => {
+  expect(lanesOf([person(0.48, 0.7), person(0.52, 0.9)])).toEqual([false, true]);
+  expect(lanesOf([person(0.48, 0.8), person(0.52, 0.9)], [true, false])).toEqual([true, false]);
+  expect(lanesOf([person(0.48, 0.6), person(0.52, 0.9)], [true, false])).toEqual([false, true]);
+  expect(lanesOf([null, person(0.6), person(0.63, 0.5)])).toEqual([false, true, false]);
+});
+
+it('two people side by side stay two', () => {
+  expect(lanesOf([person(0.42), person(0.55)])).toEqual([true, true]);
+  expect(lanesOf([person(0.2), null, person(0.8)])).toEqual([true, false, true]);
+});
+
+it('counts a lane from its first body, and a gap only when the body comes back', () => {
+  const stats = new Stats(2);
+  for (let i = 0; i < 10; i++) stats.tracked(answer(i * 100, false, false));
+  expect(stats.report().lanes[0].seen).toBeNull();
+  for (let i = 10; i < 20; i++) stats.tracked(answer(i * 100, i < 13 || i > 15, false));
+  expect(stats.report().lanes[0]).toEqual({ seen: 0.7, longestGap: 400 });
+  for (let i = 20; i < 60; i++) stats.tracked(answer(i * 100, false, false));
+  expect(stats.report().lanes[0]).toEqual({ seen: 0.7, longestGap: 400 });
+  expect(stats.report().lanes[1].seen).toBeNull();
+});
+
+it('reports rates and the camera-to-skeleton delay', () => {
+  const stats = new Stats(1);
+  for (let i = 0; i < 60; i++) { stats.frame(i * 20); if (i % 2) stats.tracked(answer(i * 20, true)); }
+  const r = stats.report();
+  expect(r.camera).toBeCloseTo(50);
+  expect(r.tracked).toBeCloseTo(25);
+  expect(r.delay.median).toBe(60);
+  expect(r.work).toBe(20);
+});

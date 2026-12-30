@@ -6,6 +6,7 @@
 | `audio/` | synthesized sounds and music (WebAudio) | `shared/godot/autoload/sfx.gd` |
 | `host/` | `play.mjs`: build if stale, serve on localhost, run Chromium fullscreen, quit | the Godot runtime |
 | `runtime/` | `run.ts`: the loop, fixed tick, quit ring, URL parameters, `window.__game`; `quality.ts`; `extras.ts` | the Godot main loop, demo mode |
+| `body/` | the camera as a controller: a skeleton per lane; `mirror/` is its test page (`make mirror`) | |
 | `rng.ts` | seeded randomness | |
 | `tools/` | captures, sound rendering, virtual gamepads | `shared/tools/shots.py` |
 | `game.mk` | every make target of a web game | |
@@ -46,6 +47,12 @@ export class Players {
 Device keys are the Godot ones: `pad:<index>`, `kb:0` (WASD + Shift/Tab, Q back, Esc start),
 `kb:1` (arrows + Enter/right Ctrl, Backspace back, P start), `kb:2` (Space and every unowned
 key), `demo:<n>`.
+
+## body/ and Wii Remotes
+
+`new BodyTracker(lanes)`, `await start()`, then read `bodies[lane]?.leftHand` every frame (`body/contract.ts` has the
+joints and the coordinates). `new Wiimotes(players)` gives `list[n].gyro`, `.accel`, `.buttons`, and makes each remote a
+device `wii:<n>` that can take a seat. How they work and what we measured: [docs/body-games.md](../../docs/body-games.md).
 
 ## runtime/lobby.ts: who joins, starts, pauses and leaves
 

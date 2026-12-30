@@ -4,6 +4,13 @@ These need the couch, the kids, ears or real pads, which an agent cannot
 provide. Nothing is blocked; each playtest tunes the next iteration of
 that game.
 
+- [ ] **Stand in front of the magic mirror with the children** (`make mirror`; keys 1-4 = lanes, R = restart
+  the numbers). Let them raise their arms, jump, crouch and turn round, also in the evening light. Write in
+  [docs/body-games.md](docs/body-games.md) the "seen" %, the longest gap and the delay per lane, and what
+  confused it. Only you have the room and the children. Blocked: choosing the first body-tracked game.
+- [ ] **Connect a real Wii Remote** (pairing steps in [docs/body-games.md](docs/body-games.md#wii-remotes)), open
+  the mirror and check that its line shows buttons, tilt and turn. Say which remotes you have: "Plus" or
+  with the Motion Plus add-on, nunchuks, sensor bar. Agents tested only with a virtual one.
 - [ ] **Which handheld is the "Game Boy-like" one?** Write its brand and model here. Only you have
   it, and everything about making games for it (tools, screen, buttons) depends on the model.
   Blocked: that row of [Target platforms](docs/ideas.md#target-platforms).

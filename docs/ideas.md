@@ -58,18 +58,15 @@ Oriol, 2026-12-23. The formula is in [../CLAUDE.md](../CLAUDE.md#tags).
 
 ## Third batch: body-tracked games (Kinect style)
 
-Status: **requested, stack proposed, nothing built** (Oriol, 2026-12-30). The players' bodies are the
-controller, seen by a camera under or over the TV.
+Status: **stack built, no game yet** (Oriol, 2026-12-30). The players' bodies are the controller, seen by a webcam;
+Wii Remotes can add buttons and precision. For one or more 5-year-olds (also with friends) and adults, not
+the 2-year-old. Everything learned so far, stack and measurements included: **[body-games.md](body-games.md)**.
 
-Proposed stack, waiting for Oriol's yes: a normal webcam, MediaPipe Pose (`lite`) in the same Chromium
-that runs the Three.js games, one tracker per player on that player's third of the picture, and the
-existing `shared/web` runtime. No Kinect, no Python process. Measurements:
-the video-games skill's field notes, 2026-12-30.
-
-- **Depends on**: a webcam on the TV PC, and about 2.5 m between it and the players.
-- **First step**: a mirror page (camera, three lanes, skeletons, delay), tried with the real children.
-  The bench used photos of adults, so tracking of a 2- or 5-year-old is unknown.
-- **Open**: which crew comes first, and the camera.
+- [x] Tracking, Wii Remote reader and the test page (`make mirror`).
+- [ ] The mirror with the real children in the real room, and a real Wii Remote.
+- [ ] **A session on the delay between a movement and the screen** (Oriol, 2026-12-30): make it as short as
+  possible, prediction included, as VR headsets do. Ideas and order: [body-games.md](body-games.md#roadmap-the-shortest-delay).
+- [ ] Choose the first game. Its crew needs a new tag (the launcher knows only the two crews).
 
 ## Target platforms
 

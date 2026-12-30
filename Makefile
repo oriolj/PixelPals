@@ -19,7 +19,7 @@ G_ := \033[32m
 Y  := \033[33m
 R  := \033[0m
 
-.PHONY: help list setup setup-tools setup-web start demo test shots launcher launcher-window covers install-desktop tmux tmux-d tmux-n tmux-new-session
+.PHONY: help list setup setup-tools setup-web mirror start demo test shots launcher launcher-window covers install-desktop tmux tmux-d tmux-n tmux-new-session
 
 help: ## Show this help
 	@echo -e "  $(G_)On the TV: make launcher$(R)  (any pad or keyboard picks a game; hold Back+Start or Ctrl+Q to leave a game)"
@@ -49,6 +49,17 @@ setup-tools: ## Download the pinned Godot binary into .tools/ and sync the Pytho
 setup-web: ## Install the Three.js games' shared node_modules (pnpm, exact lockfile)
 	@command -v pnpm >/dev/null || { echo -e "$(Y)pnpm is missing: the Three.js games need Node and pnpm$(R)"; exit 1; }
 	@pnpm install --frozen-lockfile
+
+POSE_MODEL    := .tools/models/pose_landmarker_lite.task
+POSE_SHA256   := 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
+$(POSE_MODEL):
+	@mkdir -p $(@D)
+	@echo -e "$(C)Pose model -> $@$(R)"
+	@curl -fsSLo $@.part https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+	@echo "$(POSE_SHA256)  $@.part" | sha256sum -c --quiet && mv $@.part $@
+
+mirror: setup-web $(POSE_MODEL) ## Try body tracking in this room: camera, lanes, skeletons, delay (ARGS="--windowed")
+	@shared/web/body/mirror/start.sh $(ARGS)
 
 setup: setup-tools setup-web ## Shared tools (Godot, Python, web), then set up every built game
 	@for g in $(BUILT); do $(MAKE) --no-print-directory -C games/$$g setup; done

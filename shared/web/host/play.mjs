@@ -21,6 +21,7 @@ import { mkdir, readdir, readFile, readlink, realpath, stat, utimes, writeFile }
 import http from 'node:http';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { findBrowser, NO_BROWSER } from './find-browser.mjs';
@@ -61,7 +62,7 @@ export async function isStale(web, root = ROOT) {
   const own = (await readdir(web)).filter((n) => !n.startsWith('.') && !['dist', 'node_modules', 'tests', 'shots'].includes(n));
   const sources = await Promise.all([
     ...own.map((n) => newest(path.join(web, n))),
-    newest(path.join(root, 'shared/web'), ['tests', 'tools', 'host', 'node_modules', 'README.md']),
+    newest(path.join(root, 'shared/web'), ['tests', 'tools', 'host', 'node_modules', 'mirror', 'README.md']),
     newest(path.join(root, 'pnpm-lock.yaml')),
   ]);
   return Math.max(...sources) > stamp.mtimeMs;
@@ -128,6 +129,16 @@ export function portOf(slug) {
   return 21000 + (hash % 10000); // below the range the system hands out by itself
 }
 
+/** Wii Remotes for a page that asks (input/wiimotes.ts), as server-sent events. The reader lives as long as the request. */
+function streamWiimotes(res) {
+  const reader = spawn('python3', [fileURLToPath(new URL('wiimotes.py', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'] });
+  reader.once('spawn', () => res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders());
+  reader.once('error', () => res.writeHead(204).end()); // no python3: 204 tells the page not to try again
+  createInterface({ input: reader.stdout }).on('line', (line) => res.write(`data: ${line}\n\n`));
+  reader.once('exit', () => res.end());
+  res.once('close', () => reader.kill());
+}
+
 /** Serve dir on 127.0.0.1 (on `port`, or any other when it is taken or 0). Same-origin POST /__quit and /__alive call onQuit and onAlive. */
 export async function serve(dir, onQuit, onAlive = () => {}, port = 0) {
   let origin = '';
@@ -143,6 +154,7 @@ export async function serve(dir, onQuit, onAlive = () => {}, port = 0) {
       return pathname === '/__quit' ? onQuit() : onAlive();
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(405);
+    if (pathname === '/__wiimotes') return req.headers['sec-fetch-site'] === 'same-origin' ? streamWiimotes(res) : end(403);
     const file = await resolveFile(dir, pathname);
     if (!file) return end(404);
     res.writeHead(200, {
