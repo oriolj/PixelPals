@@ -79,9 +79,9 @@ export class BodyTracker {
     if (performance.now() - arrived <= FRESH) {
       this.busy = this.workers.length;
       this.round = { at, bodies: this.workers.map(() => null), tookMs: 0 };
-      for (const worker of this.workers) {
+      for (const [lane, worker] of this.workers.entries()) {
         const copy = frame.clone(); // the same pixels, not a second picture
-        worker.postMessage({ frame: copy } satisfies ToWorker, [copy]);
+        worker.postMessage({ frame: copy, wide: !!this.bodies[lane] } satisfies ToWorker, [copy]);
       }
     }
     frame.close();

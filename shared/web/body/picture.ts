@@ -37,7 +37,7 @@ export function drawPicture(pen: CanvasRenderingContext2D, video: HTMLVideoEleme
     pen.restore();
   }
   const line = Math.max(1, box.h / 270);
-  pen.fillStyle = 'rgba(255,255,255,.6)';
+  pen.fillStyle = 'rgba(255,255,255,.3)';
   for (let i = 1; i < bodies.length; i++) pen.fillRect(box.x + (i / bodies.length) * box.w - line / 2, box.y, line, box.h);
   bodies.forEach((body, i) => { if (body) drawBody(pen, body, LANE_COLORS[i], box); });
 }

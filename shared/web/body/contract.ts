@@ -31,47 +31,55 @@ export type Body = Record<JointName, Joint>;
 export const SURE = 0.5;
 
 export interface Slice { x: number; width: number }
-/** Where lane `lane` is in the camera's own picture (not mirrored), in pixels. */
-export function sliceOf(lane: number, lanes: number, width: number): Slice {
-  const w = width / lanes;
-  return { x: (lanes - 1 - lane) * w, width: w };
+/**
+ * How far a tracker looks past the lines of its lane, in lanes, while it has a player: an arm or a step may cross.
+ * Without a player it looks between its lines only, or it would find the neighbour.
+ */
+export const OVER = 0.5;
+/** Where lane `lane` is in the camera's own picture (not mirrored), in pixels; `over`: with that much of its neighbours. */
+export function sliceOf(lane: number, lanes: number, width: number, over = 0): Slice {
+  const w = width / lanes, from = Math.max(0, lanes - 1 - lane - over), to = Math.min(lanes, lanes - lane + over);
+  return { x: from * w, width: (to - from) * w };
 }
 
-/** One lane's MediaPipe landmarks (0..1 inside its slice) as a body in the mirror. */
-export function toBody(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number): Body {
-  const body = {} as Body;
+/** One lane's MediaPipe landmarks (0..1 inside its slice, `over` included) as a body in the mirror. */
+export function toBody(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number, over = 0): Body {
+  const body = {} as Body, slice = sliceOf(lane, lanes, 1, over);
   for (const name of JOINTS) {
     const m = marks[SOURCE[name]];
-    body[name] = { x: (lane + 1 - m.x) / lanes, y: m.y, sure: m.visibility ?? 0 };
+    body[name] = { x: 1 - slice.x - m.x * slice.width, y: m.y, sure: m.visibility ?? 0 };
   }
   return body;
 }
 
 /** Closer than this (in torso lengths, middle to middle) two bodies are one person seen from two lanes. */
 const SAME = 0.75;
-/** How much surer the other lane must be to take a person over. */
-const STAY = 0.15;
+/** A player whose middle is this far over the line, in lanes, has changed lanes. Less is leaning. Nobody arrives leaning. */
+const LEAN = 0.2;
 
 function middle(body: Body, ratio: number) {
   const { leftShoulder: a, rightShoulder: b, leftHip: c, rightHip: d } = body;
   const top = { x: ((a.x + b.x) / 2) * ratio, y: (a.y + b.y) / 2 }, low = { x: ((c.x + d.x) / 2) * ratio, y: (c.y + d.y) / 2 };
   return { x: (top.x + low.x) / 2, y: (top.y + low.y) / 2, torso: Math.hypot(top.x - low.x, top.y - low.y) };
 }
-const sureness = (body: Body) => JOINTS.reduce((sum, name) => sum + body[name].sure, 0) / JOINTS.length;
 
 /**
- * Somebody on the line between two lanes is found by both trackers. Leave that person in one: the lane that
- * sees them best, or the one that had them. `had`: who was in each lane before. `ratio`: picture width / height.
+ * Who belongs to which lane: it is the middle of the body that counts, never an arm. A body that went over to the next
+ * lane is dropped from its old one, and somebody found by two trackers is left in one: the lane that had them
+ * (`had`: who was in each lane before), else the one they stand in. `ratio`: picture width / height.
  */
 export function oneLaneEach(bodies: readonly (Body | null)[], had: readonly boolean[], ratio: number): (Body | null)[] {
-  const out = [...bodies];
-  for (let i = 0; i + 1 < out.length; i++) {
-    const a = out[i], b = out[i + 1];
-    if (!a || !b) continue;
-    const p = middle(a, ratio), q = middle(b, ratio);
+  const { length } = bodies, at = bodies.map((b) => b && middle(b, ratio));
+  const out = bodies.map((b, i) => {
+    const lane = at[i] ? (at[i].x / ratio) * length : 0, lean = had[i] ? LEAN : 0;
+    return lane < i - lean || lane > i + 1 + lean ? null : b;
+  });
+  for (let i = 0; i + 1 < length; i++) {
+    const p = at[i], q = at[i + 1];
+    if (!out[i] || !out[i + 1] || !p || !q) continue;
     if (Math.hypot(p.x - q.x, p.y - q.y) > SAME * Math.max(p.torso, q.torso)) continue;
-    const lead = sureness(a) + (had[i] ? STAY : 0) - sureness(b) - (had[i + 1] ? STAY : 0);
-    out[lead >= 0 ? i + 1 : i] = null;
+    const first = had[i] === had[i + 1] ? ((p.x + q.x) / 2 / ratio) * length < i + 1 : had[i];
+    out[first ? i + 1 : i] = null;
   }
   return out;
 }

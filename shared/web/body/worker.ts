@@ -6,10 +6,10 @@ import { PoseLandmarker } from '@mediapipe/tasks-vision';
 import loader from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
 import binary from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
 import model from '../../../.tools/models/pose_landmarker_lite.task?url';
-import { sliceOf, toBody, type Body } from './contract.ts';
+import { OVER, sliceOf, toBody, type Body } from './contract.ts';
 
 export type Delegate = 'CPU' | 'GPU';
-export type ToWorker = { lane: number; lanes: number; delegate: Delegate } | { frame: VideoFrame };
+export type ToWorker = { lane: number; lanes: number; delegate: Delegate } | { frame: VideoFrame; /** This lane has a player: look past its lines too. */ wide: boolean };
 export type FromWorker = { ready: true } | { body: Body | null; tookMs: number } | { failed: string };
 
 const full = (url: string) => new URL(url, self.location.href).href;
@@ -31,20 +31,23 @@ async function load(delegate: Delegate) {
   post({ ready: true });
 }
 
-function track(frame: VideoFrame) {
+function track(frame: VideoFrame, wide: boolean) {
   const started = performance.now(), { displayWidth, displayHeight } = frame, { canvas } = pen;
-  const slice = sliceOf(lane, lanes, displayWidth);
+  const slice = sliceOf(lane, lanes, displayWidth, OVER);
   // The model looks at 256 x 256: half of a 720p picture loses nothing and costs a quarter.
   const scale = Math.min(1, 360 / displayHeight), width = Math.round(slice.width * scale), height = Math.round(displayHeight * scale);
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-  pen.drawImage(frame, slice.x, 0, slice.width, displayHeight, 0, 0, width, height);
+  // Always the same picture size: the tracker remembers where in it the player was. What it must not see yet is black.
+  const part = wide ? slice : sliceOf(lane, lanes, displayWidth);
+  if (!wide) { pen.fillStyle = '#000'; pen.fillRect(0, 0, width, height); }
+  pen.drawImage(frame, part.x, 0, part.width, displayHeight, (part.x - slice.x) * scale, 0, part.width * scale, height);
   clock = Math.max(clock + 1, Math.round(started));
   const marks = tracker.detectForVideo(canvas, clock).landmarks[0];
-  post({ body: marks ? toBody(marks, lane, lanes) : null, tookMs: performance.now() - started });
+  post({ body: marks ? toBody(marks, lane, lanes, OVER) : null, tookMs: performance.now() - started });
 }
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   try {
-    if ('lanes' in data) { ({ lane, lanes } = data); await load(data.delegate); } else track(data.frame);
+    if ('lanes' in data) { ({ lane, lanes } = data); await load(data.delegate); } else track(data.frame, data.wide);
   } catch (e) { post({ failed: String((e as Error)?.message ?? e) }); } finally { if ('frame' in data) data.frame.close(); }
 };

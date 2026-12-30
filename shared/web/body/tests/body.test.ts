@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { JOINTS, oneLaneEach, sliceOf, toBody, type Body } from '../contract.ts';
+import { JOINTS, oneLaneEach, OVER, sliceOf, toBody, type Body } from '../contract.ts';
 import { Stats } from '../stats.ts';
 
 const marks = (x: number, y = 0.5) => Array.from({ length: 33 }, () => ({ x, y, visibility: 0.9 }));
@@ -10,13 +10,15 @@ const answer = (ms: number, ...present: boolean[]) => ({
 it('lane 0 is the left of the TV, so the right of the camera picture', () => {
   expect(sliceOf(0, 3, 1200)).toEqual({ x: 800, width: 400 });
   expect(sliceOf(2, 3, 1200)).toEqual({ x: 0, width: 400 });
+  expect(sliceOf(1, 3, 1200, 0.5)).toEqual({ x: 200, width: 800 }); // with half of each neighbour
+  expect(sliceOf(2, 3, 1200, 0.5)).toEqual({ x: 0, width: 600 }); // the picture ends there
 });
 
 it('a point in a slice lands where a mirror shows it', () => {
-  for (const lanes of [1, 2, 3, 4]) for (let lane = 0; lane < lanes; lane++) {
-    const slice = sliceOf(lane, lanes, 1200);
+  for (const over of [0, OVER]) for (const lanes of [1, 2, 3, 4]) for (let lane = 0; lane < lanes; lane++) {
+    const slice = sliceOf(lane, lanes, 1200, over);
     const inPicture = (slice.x + 0.25 * slice.width) / 1200;
-    const body = toBody(marks(0.25, 0.7), lane, lanes);
+    const body = toBody(marks(0.25, 0.7), lane, lanes, over);
     for (const name of JOINTS) {
       expect(body[name].x).toBeCloseTo(1 - inPicture);
       expect(body[name].y).toBe(0.7);
@@ -33,10 +35,13 @@ function person(x: number, sure = 0.9): Body {
 const lanesOf = (bodies: (Body | null)[], had: boolean[] = []) => oneLaneEach(bodies, had, 16 / 9).map((b) => !!b);
 
 it('somebody on the line is in one lane, and does not flicker between two', () => {
-  expect(lanesOf([person(0.48, 0.7), person(0.52, 0.9)])).toEqual([false, true]);
-  expect(lanesOf([person(0.48, 0.8), person(0.52, 0.9)], [true, false])).toEqual([true, false]);
-  expect(lanesOf([person(0.48, 0.6), person(0.52, 0.9)], [true, false])).toEqual([false, true]);
+  expect(lanesOf([person(0.48), person(0.51)])).toEqual([true, false]);
+  expect(lanesOf([null, person(0.46)])).toEqual([false, false]); // an empty lane that sees the neighbour's arm
+  expect(lanesOf([person(0.52), person(0.52)], [true, false])).toEqual([true, false]);
+  expect(lanesOf([person(0.56), person(0.56)], [true, false])).toEqual([true, false]);
+  expect(lanesOf([person(0.62), person(0.62)], [true, false])).toEqual([false, true]); // really gone over
   expect(lanesOf([null, person(0.6), person(0.63, 0.5)])).toEqual([false, true, false]);
+  expect(lanesOf([person(0.75), null], [true, false])).toEqual([false, false]); // a tracker that jumped to the neighbour
 });
 
 it('two people side by side stay two', () => {
