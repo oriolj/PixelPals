@@ -260,6 +260,11 @@ from 157 to 129 draw calls with the same avatars. Not measured on the laptop yet
   between the lips: the model's `jawOpen` misses laughs); closed eyes when facing the camera; a sad mouth weakly (`mouthFrown` is
   nearly always 0, so the height of the corners); eyebrows least, squinting in the sun looks cross. Winks are tested only with
   made-up input. Below 24 pixels it is not known, and the avatar blinks and smiles by itself.
+- **A tongue out is not detected yet** (tried 2026-12-30). The face model's file names a `tongueOut` score, but the web version returns 52
+  scores without it. The model takes a tongue for part of the mouth: the lips are far apart and the space between them is pink, where a laugh has teeth
+  or a dark gap. From those colours and distances alone, at a player's size: half of 28 tongues found (most of the big ones, few that barely
+  show) with 1% of ordinary faces wrong, and the wrong ones are wide laughing mouths, which players make all the time. It needs recordings of players
+  laughing, shouting and sticking the tongue out before a rule can be trusted. The avatar can draw one already (`goCrazy`).
 - **An expression counts from the player's own face at rest**: start with a relaxed one.
 - **Arms that vibrate**: the skeleton trembles by a few hundredths of a torso. `Puppet` hardly follows a joint that is only that
   far from where it was drawn, and follows at once what is further (`TREMBLE`): calm at rest, no delay in a real movement. The
