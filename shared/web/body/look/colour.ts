@@ -22,12 +22,12 @@ const paints = (...rows: string[]): Paint[] => rows.flatMap((row) => row.split('
 export const CLOTHES = paints(
   '#d9483b #a02c28', '#8e2f38 #6b1f22 #4a1a1c', '#f08bb4 #e9b3bd', '#d6418a', '#f0883a #c9612a', '#f5c93b #c9a42f', '#dcc7a3 #b79f7c #8f7f66',
   '#7d5a3c #54402e #3c2c20', '#8fc750', '#4caf50', '#2f6b45 #1f4030 #4d5a35', '#2aa5a0 #1d6a6c #7cc9c9', '#8ec5ee', '#3f7fe0 #5a7fae #2a56a8',
-  '#34457a #1c2542 #3a4a68', '#8a5cc9 #54367a #a98ac0', '#f4f4f0 #d9dce2', '#aeb2b8', '#7d828a #5a5d63', '#2a2b31 #141416 #38383c',
+  '#34457a #1c2542 #3a4a68', '#8a5cc9 #54367a #a98ac0', '#f4f4f0 #d9dce2', '#aeb2b8', '#7d828a #5a5d63', '#34363f #2a2b31 #141416 #38383c',
 );
 /** From very light to very deep, one step apart to the eye, so that no skin is far from its own. */
-export const SKIN = paints('#f7dcc8', '#f0c8a8', '#e8b48c', '#d59c72', '#bd8259', '#a06a45', '#825236', '#66402b', '#4c3022', '#38241b');
+export const SKIN = paints('#f7dcc8', '#f0c8a8', '#eab998', '#d59c72', '#bd8259', '#a06a45', '#825236', '#66402b', '#4c3022', '#38241b');
 export const HAIR = {
-  black: paints('#26211f'), brown: paints('#46301f', '#6f4a2c', '#946539'), blond: paints('#c99a5b', '#ead09a'), red: paints('#b3532a'), grey: paints('#9b9b9e', '#e6e4e0'),
+  black: paints('#26211f'), brown: paints('#46301f', '#2e2019', '#6f4a2c', '#946539'), blond: paints('#c99a5b', '#ead09a'), red: paints('#b3532a'), grey: paints('#9b9b9e', '#e6e4e0'),
 };
 
 /** The nearest paint. `light` below 1: how light it is counts less than its hue, because shade changes the first. */

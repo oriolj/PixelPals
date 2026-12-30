@@ -12,15 +12,14 @@ export const RULES = {
   hat: { bias: -2.83, cap: 0.653, beanie: 0.41, otherHat: 0.827, onHead: 2.49 },
   knownHat: { bias: 0.05, cap: 0.957, beanie: 0.44, otherHat: -1.454, onHead: 2.207 },
   beanie: { bias: 0.69, cap: -0.663, beanie: 0.695 },
-  glasses: { bias: -2.08, glasses: 1.497, onEyes: 1.295 },
-  beard: { bias: -0.68, beard: 1.163, man: 0.127 },
+  glasses: { bias: -1.87, glasses: 1.281, onEyes: 0.78 },
+  beard: { bias: -0.66, beard: 0.906, man: 0.177 },
   skirt: { bias: -0.88, skirt: 0.809 },
   child: { bias: -1.92, child: 0.827, childFace: 0.915 },
   longHair: { bias: -0.49, longHair: 0.898, hairLow: 2.836 },
-  bald: { bias: -3.93, bald: 0.864 },
   longSleeves: { bias: -1.96, sleeves: 0.768, forearms: 3.526 },
   longTrousers: { bias: -1.42, trousers: 0.735, shins: 3.422 },
-  skinTone: { bias: 2.41, darkSkin: 0.234, darkArms: 0.323, tanSkin: -0.108, lightness: -0.007 },
+  skinTone: { bias: 1.77, darkSkin: 0.236, darkBust: 0.141, lightness: -0.006 },
 } satisfies Record<string, Rule>;
 
 /** The highest one is the hair's colour. */

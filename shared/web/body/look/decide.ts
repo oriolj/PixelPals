@@ -2,7 +2,7 @@
  * What the measures mean for the avatar. Whatever is not sure is left out, and the avatar keeps its default: a missing cap is fine,
  * an invented beard on a child is not. So `yes` must be clearer than `no` wherever a mistake would show.
  *
- * Never said: curly hair and a moustache. We could not tell them apart well enough.
+ * Never said: curly hair. We could not tell it apart well enough.
  */
 import type { Look } from '../look.ts';
 import { HAIR, nearest, SKIN, type Lab } from './colour.ts';
@@ -14,17 +14,35 @@ type Numbers = Partial<Record<Word | Seen, number>>;
 const sum = (rule: Rule, numbers: Numbers) => Object.entries(rule).reduce((s, [key, k]) => s + (key === 'bias' ? k : k * (numbers[key as Word | Seen] ?? 0)), 0);
 const colour = ([lightness, redness, yellowness]: Lab) => ({ lightness, redness, yellowness });
 
+type Shape = Exclude<Look['beard'], 'none'>;
+/** How much a look leans to each kind of top and of beard, and to something round the neck. */
+export interface Leaning { tops: Record<Look['topStyle'], number>; beard: Record<Shape, number>; neck: Record<'buff' | 'scarf', number>; wrapped: number }
+/** What one look at somebody found. `leaning`: too faint to decide in one look, so settle.ts averages it over all. */
+export type Answer = Partial<Look> & { leaning?: Leaning };
+
+/** A moustache alone is rare: only when it is clearer than both beards together. */
+export const shapeOf = ({ goatee, beard, moustache }: Record<Shape, number>): Shape => (moustache > goatee + beard ? 'moustache' : goatee > beard ? 'goatee' : 'beard');
+
+export function topOf({ tops, neck, wrapped }: Leaning, sleeves?: Look['sleeves']): Pick<Look, 'topStyle' | 'neck'> {
+  // Two kinds of zip share what speaks for a zip, and a hoodie won by a hair from both: together first, then which of the two.
+  const { halfzip, zip, ...others } = tops, [other, sure] = most(others), bare = sleeves === 'short'; // nobody plays in a fleece with bare arms
+  const style = bare ? (others.shirt > others.tee ? 'shirt' : 'tee') : halfzip + zip > sure ? (halfzip > zip ? 'halfzip' : 'zip') : other;
+  const topStyle = style === 'tee' && sleeves === 'long' ? 'sweater' : style;
+  // Under a jacket something closes the collar or nothing does, and a wrong yes only closes it. On a t-shirt a buff nobody wears is odd.
+  if (neck.buff + neck.scarf > 0.75 && wrapped > 2.5) return { topStyle, neck: neck.buff > neck.scarf ? 'buff' : 'scarf' };
+  return { topStyle, neck: /zip|hoodie/.test(style) && wrapped > 1 ? 'buff' : 'none' };
+}
+
 /** The usual trunk width, in shoulder-to-hip lengths: a small child's is rounder. */
 const TRUNK = { child: 0.93, adult: 0.74 };
-
-export function decide(m: Measures): Partial<Look> {
+export function decide(m: Measures): Answer {
   // An arm or a leg that was not seen is as likely bare as covered.
   const numbers: Numbers = { ...m.words, onHead: m.onHead, onEyes: m.onEyes, hairLow: m.hairLow, forearms: m.forearms ?? 0.5, shins: m.shins ?? 0.5 };
   const says = (rule: keyof typeof RULES, yes: number, no: number): boolean | null => {
     const s = sum(RULES[rule], numbers);
     return s > yes ? true : s < no ? false : null;
   };
-  const look: Partial<Look> = {};
+  const look: Answer = {};
 
   const child = says('child', 0, 0)!;
   look.child = child;
@@ -37,29 +55,38 @@ export function decide(m: Measures): Partial<Look> {
     if (m.hat) look.hatColor = m.hat.hex;
   }
 
-  // Easier to say than the rest: somebody who wears glasses misses them at once, and glasses on a bare face are only funny.
-  look.glasses = says('glasses', -0.7, -0.7)!;
+  look.glasses = says('glasses', -0.5, -0.5)!;
+  if (look.glasses) look.frames = m.kinds.frames.round > 0.7 ? 'round' : 'square';
 
-  const beard = child ? false : says('beard', 0.5, -0.5);
-  if (beard !== null) look.beard = beard ? 'beard' : 'none';
+  const beard = child ? false : says('beard', 0, -0.5);
+  if (beard !== null) look.beard = beard ? shapeOf(m.kinds.beardShape) : 'none';
+  if (beard) look.beardColor = beardOf(m);
 
-  if (!hat && says('bald', -0.5, -0.5)) look.hairStyle = 'none';
+  const { hairline } = m.kinds, bald = hairline.bald + hairline.sides;
+  // Nearly everybody who is bald on top has some hair round the sides. Very sure only: between 0.8 and 0.94 were high foreheads and very short
+  // hair, and calling those bald is unkind. A baby's thin hair looks bald to CLIP too.
+  if (!hat && !child && bald > 0.94) look.hairStyle = 'sides';
   else {
     const long = says('longHair', 0.5, -0.5);
     if (long !== null) look.hairStyle = long ? 'long' : 'short';
   }
   if (m.hair) look.hair = hairOf(m.hair, numbers);
+  // Short hair round a bald head is seldom enough to measure, and then it is the ceiling or the lamp.
+  if (look.hairStyle === 'sides') { if (look.beardColor) look.hair = look.beardColor; else delete look.hair; }
   if (m.skin) look.skin = skinOf(m.skin, numbers);
 
   if (m.top) look.top = m.top.hex;
+  if (m.neck) look.neckColor = m.neck.hex;
   const sleeves = says('longSleeves', 0.3, -0.3);
   if (sleeves !== null) look.sleeves = sleeves ? 'long' : 'short';
+  look.leaning = { tops: m.kinds.topStyle, beard: m.kinds.beardShape, neck: m.kinds.neck, wrapped: m.words.wrapped };
+  Object.assign(look, topOf(look.leaning, look.sleeves));
 
-  const skirt = says('skirt', 1, 0);
+  const skirt = m.legs ? says('skirt', 1, 0) : null;
   if (skirt !== null) look.skirt = skirt;
   if (m.bottom) look.bottom = m.bottom.hex;
   const trousers = says('longTrousers', 0.3, 0);
-  if (trousers !== null && !skirt) look.trousers = trousers ? 'long' : 'short';
+  if (trousers !== null && !skirt && m.legs) look.trousers = trousers ? 'long' : 'short';
   if (m.shoes) look.shoes = m.shoes.hex;
 
   // Arms beside the body, a coat or a skirt widen a trunk, so only a part of the difference counts.
@@ -73,7 +100,15 @@ export function decide(m: Measures): Partial<Look> {
  */
 function skinOf(seen: Lab, numbers: Numbers): string {
   const tone = sum(RULES.skinTone, { ...numbers, ...colour(seen) }); // 1 light .. 4 very dark, but a fit keeps to the middle:
-  return SKIN[Math.max(0, Math.min(SKIN.length - 1, Math.round(2.8 * tone - 2.34)))].hex; // so it is stretched again
+  return SKIN[Math.max(0, Math.min(SKIN.length - 1, Math.round(3.4 * tone - 3.1)))].hex; // so it is stretched again
+}
+
+const most = <K extends string>(kinds: Record<K, number>) => (Object.entries(kinds) as [K, number][]).reduce((a, b) => (b[1] > a[1] ? b : a));
+
+/** The words name the colour, the darkest hairs say how dark: a beard in a dim room looks grey or black by its pixels alone. */
+function beardOf(m: Measures): string {
+  const [family] = most(m.kinds.beardColor);
+  return m.beard ? nearest(m.beard, HAIR[family]).hex : HAIR[family][0].hex;
 }
 
 function hairOf(seen: Lab, numbers: Numbers): string {

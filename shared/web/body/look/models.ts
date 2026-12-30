@@ -8,6 +8,7 @@ import { loadAndCompile, loadLiteRt, Tensor, type CompiledModel } from '@litertj
 import loader from '@litertjs/core/wasm/litert_wasm_internal.js?url';
 import binary from '@litertjs/core/wasm/litert_wasm_internal.wasm?url';
 import type { Square } from './crops.ts';
+import type { Part } from './words.ts';
 import { lightOf, OUTSIDE, relight } from './light.ts';
 import { SIDE, type Patch } from './measure.ts';
 
@@ -46,18 +47,19 @@ const pen = paper(), copy = paper();
 
 /** One look at one player. Everything it needs is cut out at once: the picture may be closed right after. */
 export class Glance {
-  private readonly rgba: Record<'whole' | 'head', { patch: Uint8ClampedArray; words: Uint8ClampedArray }>;
+  private readonly patches: Record<'whole' | 'head', Uint8ClampedArray>;
+  private readonly close: Record<Part, Uint8ClampedArray>;
 
   /** `lane`: the player's part of the picture. The rest becomes grey, or somebody else's hat is found. */
-  constructor(picture: ImageBitmap, lane: { x: number; width: number }, whole: Square, head: Square) {
+  constructor(picture: ImageBitmap, lane: { x: number; width: number }, squares: Record<Part, Square>) {
     // One trip from the GPU for all the squares.
     copy.canvas.width = picture.width;
     copy.canvas.height = picture.height;
     copy.drawImage(picture, 0, 0);
-    const both = (from: Square) => ({ patch: this.cut(from, SIDE, lane), words: this.cut(from, WORDS_SIDE, lane) });
-    this.rgba = { whole: both(whole), head: both(head) };
-    const light = lightOf(this.rgba.whole.patch);
-    for (const { patch, words } of Object.values(this.rgba)) { relight(patch, light); relight(words, light); }
+    this.patches = { whole: this.cut(squares.whole, SIDE, lane), head: this.cut(squares.head, SIDE, lane) };
+    this.close = Object.fromEntries(Object.entries(squares).map(([part, from]) => [part, this.cut(from, WORDS_SIDE, lane)])) as Record<Part, Uint8ClampedArray>;
+    const light = lightOf(this.patches.whole);
+    for (const rgba of [...Object.values(this.patches), ...Object.values(this.close)]) relight(rgba, light);
   }
 
   private cut(from: Square, side: number, lane: { x: number; width: number }): Uint8ClampedArray {
@@ -75,7 +77,7 @@ export class Glance {
   }
 
   async patch(of: 'whole' | 'head'): Promise<Patch> {
-    const rgba = this.rgba[of].patch, input = new Float32Array(SIDE * SIDE * 3), part = new Uint8Array(SIDE * SIDE);
+    const rgba = this.patches[of], input = new Float32Array(SIDE * SIDE * 3), part = new Uint8Array(SIDE * SIDE);
     for (let i = 0; i < part.length; i++) for (let c = 0; c < 3; c++) input[i * 3 + c] = rgba[i * 4 + c] / 255;
     const sure = await run(parts, input, [1, SIDE, SIDE, 3]), kinds = sure.length / part.length;
     for (let i = 0; i < part.length; i++) for (let k = 1; k < kinds; k++) if (sure[i * kinds + k] > sure[i * kinds + part[i]]) part[i] = k;
@@ -83,8 +85,8 @@ export class Glance {
   }
 
   /** The square as 512 numbers, to compare with the ones in words.ts. */
-  async words(of: 'whole' | 'head'): Promise<Float32Array> {
-    const rgba = this.rgba[of].words, size = WORDS_SIDE * WORDS_SIDE, input = new Float32Array(size * 3);
+  async words(of: Part): Promise<Float32Array> {
+    const rgba = this.close[of], size = WORDS_SIDE * WORDS_SIDE, input = new Float32Array(size * 3);
     for (let i = 0; i < size; i++) for (let c = 0; c < 3; c++) input[c * size + i] = (rgba[i * 4 + c] / 255 - MEAN[c]) / STD[c];
     return run(words, input, [1, 3, WORDS_SIDE, WORDS_SIDE]);
   }

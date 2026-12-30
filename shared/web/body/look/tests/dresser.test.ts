@@ -57,6 +57,18 @@ it('a correction stays, whatever the camera says later, until somebody else come
   expect(worn.at(-1)!.glasses).toBe(false);
 });
 
+it('says that it is looking until the first clothes, and gives up on somebody it cannot read', async () => {
+  const at = async (answer: Partial<Look> | null, seconds: number) => {
+    const dresser = new Dresser(() => {}, { find: async () => answer, close: () => {} });
+    for (let i = 0; i < seconds * 10; i++) { dresser.update(i / 10, [body], video); await Promise.resolve(); await Promise.resolve(); }
+    return dresser.looking(0);
+  };
+  expect(await at({}, 0.5)).toBe(true);
+  expect(await at({}, 3)).toBe(false);
+  expect(await at(null, 19)).toBe(true);
+  expect(await at(null, 21)).toBe(false);
+});
+
 it('without models nobody is asked twice', async () => {
   const r = await run(5, () => true, () => { throw new Error('no models'); });
   expect([r.asked, r.worn.length]).toEqual([1, 0]);

@@ -150,29 +150,49 @@ evening light; a real Wii Remote; the laptop on mains power with the real scene.
 
 `look/dresser.ts` looks at each newcomer (`find.ts`), dresses the avatar after 2 answers and for the last time after 5, and starts
 again when the lane was empty for 3 s. In the playground L looks at everybody again. The pictures stay in the page's memory.
+Until the first 2 answers (about 5 to 8 s) the player is a pearly body with little clothes flying round it (`setMystery`), never the
+default person: somebody else's face on you looks like a mistake. After 20 s without a good look it plays in plain clothes.
 
 - Two models: MediaPipe `selfie_multiclass` (which pixels are hair, skin, clothes) and the picture half of OpenAI's CLIP (cap or
-  beanie, sleeves, child...). One processor core, never the GPU: about 0.9 s a look, 2-3 s for the first, and 1 GB of
-  memory, given back 15 s after the last look. On the mini PC with 3 players the skeletons stayed at 29/s and 33 ms.
+  beanie, glasses, kind of top...). One processor core, never the GPU: 2-3 s for the first look, then about 1.5 s each on the mini PC
+  while it was busy, and 1 GB of memory, given back 15 s after the last look.
 - They are 368 MB: `make look-models`. The page gets them at `/__models/`, so they are not copied into every build.
-- **How often it is right**: 129 people in freely licensed photos that were not used to tune it, each by day and with simulated
-  lamp light. Precision = when it says so, is it true; recall = how many of them it finds.
+- **How often it is right**: 127 people in freely licensed photos by day that were not used to tune it. Precision = when it says so,
+  is it true; recall = how many of them it finds.
 
 | | Precision | Recall | | Precision | Recall |
 |---|---|---|---|---|---|
-| Any hat | 100% | 82% | Child | 100% | 93% |
-| Cap | 95% | 88% | Long hair | 87% | 83% |
-| Beanie | 100% | 64% | Long / short sleeves | 99 / 98% | 93 / 99% |
-| Glasses | 72% | 71% | Long / short trousers | 99 / 94% | 94 / 95% |
-| Beard | 88% | 39% | Skirt | 84% | 64% |
+| Any hat | 100% | 85% | Child | 100% | 95% |
+| Cap | 95% | 86% | Long hair | 87% | 92% |
+| Beanie | 100% | 73% | Long / short sleeves | 100 / 98% | 94 / 100% |
+| **Glasses** | **96%** | **96%** (72 and 71% before) | Long / short trousers | 100 / 93% | 94 / 98% |
+| Beard | 90% | 50% | Skirt | 87% | 62% |
 
-- **Glasses are said more easily than the rest** since the first real person who tried it wore glasses and the avatar did not
-  (2026-12-30). Before: 86% and 56%. Now about 8 in 100 bare faces get glasses. Some glasses score no higher than a bare face, so no
-  setting finds them all: G in the playground puts them on or takes them off (with more players, for whoever has a hand up).
-- Colours: the shirt gets the same or the neighbouring name in 88%, trousers 81%, shoes 78%. Brown hair is drawn black in about 40%.
-- Skin: about 1 to 1.5 steps off on a scale of 10. Dark skin stays dark; a light face in deep shade comes out too dark.
-- Helmets and hats with a brim have no value of their own, and some became caps. It never says curly or moustache; bald is barely tested.
-- **Not tried**: a real room, a real webcam, lamp light, real children. So a wardrobe to correct it by hand is still needed.
+- Colours: the shirt gets the same or the neighbouring name in 86%, trousers 82%, shoes 77%. Skin: about 1 to 1.5 steps off on a
+  scale of 10. Kind of top, neck, beard shape and frames have no labels in the photos: they were only looked at on sheets.
+- **G in the playground puts glasses on or takes them off** (with more players, for whoever has a hand up).
+- Not tried: real children, several real people at once. So a wardrobe to correct it by hand is still needed. It never says curly hair.
+
+What the first real player taught us (2026-12-30: "no glasses, no beard", then "grey beard and hair"):
+
+- **People sit close.** With a laptop on the table the hips are out of the picture, and the reader, which wanted them, never looked at
+  all. Nose and shoulders are enough now (`canLook`); trousers and skirts are left alone when the legs are not seen.
+- **CLIP sees 224 x 224 pixels: give it a close-up of the thing asked.** The face filled a third of the old square. Its own square for
+  eyes, mouth, neck and chest (`closeUps`) and **words for the thing, not for the person** ("spectacles on a nose" against "bare
+  eyes", not "a person wearing glasses") did more than any tuning. A classifier trained on the photos was worse than good words.
+- **Kinds that are alike share their votes.** Half-zip and full zip each lost to hoodie by a hair, though a zip was always the
+  likelier. Add up the family first, then choose inside it. The same for goatee and beard against a moustache.
+- **What is never sure in one look must be averaged, not voted** (`Leaning` in `decide.ts`). Voting changed the clothes at every run.
+- **One thing can rule out another**: bare arms, no fleece; a child, no beard; a hat, no bald head.
+- **Colours of small dark things come from words**, and the pixels only say how dark: a brown beard in a dim room measures grey or black.
+- **Bald is said only when very sure** (0.94): below that were high foreheads and very short hair, and that mistake is unkind.
+- A buff is said easily under a zip (a wrong one only closes the collar) and hardly ever on a t-shirt. Its limit was set with that
+  one player's pictures in view, so it is the least tested of all.
+- **How to judge a likeness**: play the real page on recorded frames, and give the picture next to the screenshot to somebody who has
+  not seen the work, with a pass mark and the question "would friends pick this one out of a dozen?". The first round failed with
+  7 of 10 and a list that was right on all points: frames too thick and too small, brows too thin, beard too light, neck bare. The
+  drawing was as much to blame as the reading. Such recordings live outside the repo and are deleted afterwards.
+
 - **Whoever cannot be read must not keep the others waiting**: always picking the player with the fewest answers did exactly that, for ever.
 - LiteRT's loader calls `importScripts`, which a module worker refuses: `look/models.ts` has the way round it.
 - onnxruntime-web was left out: under the house rule of 1000 stars (362 on 2026-12-30). LiteRT has 3.8k, MediaPipe 38k, CLIP 35k. The CLIP file

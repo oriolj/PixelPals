@@ -6,13 +6,22 @@
 export interface Look {
   skin: string;
   hair: string;
-  hairStyle: 'none' | 'short' | 'long' | 'curly';
+  /** `sides`: bald on top, short hair round the back and over the ears. */
+  hairStyle: 'none' | 'sides' | 'short' | 'long' | 'curly';
   hat: 'none' | 'cap' | 'beanie';
   hatColor: string;
   glasses: boolean;
-  /** In the hair's colour. */
-  beard: 'none' | 'moustache' | 'beard';
+  frames: 'round' | 'square';
+  /** `goatee`: round the mouth and on the chin only. */
+  beard: 'none' | 'moustache' | 'goatee' | 'beard';
+  /** Beards are often not the hair's colour, and a bald head has none. The eyebrows have this one too when there is no hair. */
+  beardColor: string;
   top: string;
+  /** `zip`: open or closed all the way down; `halfzip`: from a high collar to the chest; `shirt`: a collar and buttons. */
+  topStyle: 'tee' | 'sweater' | 'halfzip' | 'zip' | 'hoodie' | 'shirt';
+  /** A tube of cloth round the neck, or a scarf. */
+  neck: 'none' | 'buff' | 'scarf';
+  neckColor: string;
   sleeves: 'short' | 'long';
   /** A dress or a skirt: the bottom's colour, over the legs. */
   skirt: boolean;
@@ -26,20 +35,20 @@ export interface Look {
 }
 
 export const PLAIN: Look = {
-  skin: '#e8b48c', hair: '#5a3a26', hairStyle: 'short', hat: 'none', hatColor: '#d9483b', glasses: false, beard: 'none',
-  top: '#3fa7ff', sleeves: 'short', skirt: false, bottom: '#34406b', trousers: 'long', shoes: '#f2f2f2', build: 1, child: false,
+  skin: '#e8b48c', hair: '#5a3a26', hairStyle: 'short', hat: 'none', hatColor: '#d9483b', glasses: false, frames: 'round',
+  beard: 'none', beardColor: '#5a3a26', top: '#3fa7ff', topStyle: 'tee', neck: 'none', neckColor: '#7d828a', sleeves: 'short', skirt: false, bottom: '#34406b', trousers: 'long', shoes: '#f2f2f2', build: 1, child: false,
 };
 
 /** Somebody to be while the camera has not looked yet, and for keyboard players, bots and tests. */
 export function randomLook(rng: () => number): Look {
   const pick = <T,>(...from: T[]): T => from[Math.floor(rng() * from.length)];
-  const grownup = rng() < 0.4;
+  const grownup = rng() < 0.4, hair = pick('#2a1c16', '#5a3a26', '#8a5a33', '#d9a94e', '#b5532a', '#9b9ba3');
   return {
     skin: pick('#f6d3b8', '#eab891', '#d29a6c', '#a86f47', '#7b4b2e', '#54331f'),
-    hair: pick('#2a1c16', '#5a3a26', '#8a5a33', '#d9a94e', '#b5532a', '#9b9ba3'),
-    hairStyle: pick('short', 'short', 'long', 'curly'),
+    hair, beardColor: hair, hairStyle: grownup ? pick('short', 'long', 'curly', 'sides', 'none') : pick('short', 'short', 'long', 'curly'),
     hat: pick('none', 'none', 'cap', 'beanie'), hatColor: pick('#d9483b', '#2f7fd1', '#f2b632', '#3f9b6c', '#7a52b3'),
-    glasses: rng() < 0.3, beard: grownup ? pick('none', 'beard', 'moustache') : 'none',
+    glasses: rng() < 0.3, frames: pick('round', 'square'), beard: grownup ? pick('none', 'beard', 'goatee', 'moustache') : 'none',
+    topStyle: pick('tee', 'tee', 'sweater', 'halfzip', 'zip', 'hoodie', 'shirt'), neck: pick('none', 'none', 'none', 'buff', 'scarf'), neckColor: pick('#d9483b', '#2f7fd1', '#f2b632', '#4a4a55'),
     top: pick('#ef6a5a', '#3f8fe0', '#f4c542', '#5bb97c', '#a06cd5', '#f5f1e8', '#f08fb4'), sleeves: pick('short', 'long'),
     skirt: rng() < 0.2, bottom: pick('#34406b', '#4a4a55', '#8b6b4a', '#c95d7b', '#2f6f73'), trousers: pick('long', 'short'),
     shoes: pick('#f2f2f2', '#e0483e', '#33353f', '#2f9e8f'), build: 0.9 + rng() * 0.3, child: !grownup,

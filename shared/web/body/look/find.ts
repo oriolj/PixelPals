@@ -10,7 +10,8 @@
  * Pictures go from the camera to a worker of this page and are forgotten there: nothing is saved, sent or logged.
  */
 import { SURE, type Body } from '../contract.ts';
-import type { Look } from '../look.ts';
+import { hipsSeen } from './crops.ts';
+import type { Answer } from './decide.ts';
 import type { FromLooker, ToLooker } from './worker.ts';
 
 export { settle } from './settle.ts';
@@ -18,15 +19,17 @@ export { settle } from './settle.ts';
 /** Shoulders to hips, in picture heights: smaller, and a face is too few pixels. */
 const NEAR_ENOUGH = 0.09;
 
-/** Is this a body to look at: near, all there and facing the camera? In the mirror, a player's right is on the right. */
+/** Is this a body to look at: near, facing the camera, and there at least down to the shoulders? In the mirror, a player's right is on the right. */
 export function canLook(body: Body, ratio: number): boolean {
   const { nose, leftShoulder: a, rightShoulder: b, leftHip: c, rightHip: d } = body;
-  if ([nose, a, b, c, d].some((j) => j.sure < SURE || j.x < 0 || j.x > 1 || j.y < 0 || j.y > 1)) return false;
+  if ([nose, a, b].some((j) => j.sure < SURE || j.x < 0 || j.x > 1 || j.y < 0 || j.y > 1)) return false;
+  const across = (b.x - a.x) * ratio, neck = (a.y + b.y) / 2 - nose.y;
+  if (!hipsSeen(body)) return neck > NEAR_ENOUGH / 2 && across > 0.9 * neck;
   const torso = Math.hypot(((a.x + b.x - c.x - d.x) / 2) * ratio, (a.y + b.y - c.y - d.y) / 2);
-  return torso > NEAR_ENOUGH && (b.x - a.x) * ratio > 0.35 * torso && nose.y < (a.y + b.y) / 2;
+  return torso > NEAR_ENOUGH && across > 0.35 * torso && neck > 0;
 }
 
-type Waiting = { resolve: (look: Partial<Look> | null) => void; reject: (why: Error) => void };
+type Waiting = { resolve: (look: Answer | null) => void; reject: (why: Error) => void };
 
 export class LookFinder {
   private worker: Worker | null = null;
@@ -35,7 +38,7 @@ export class LookFinder {
   private closed = 0;
 
   /** Rejects when the models cannot be loaded: that is a broken install, not a bad moment. */
-  async find(video: HTMLVideoElement, body: Body, lane: number, lanes: number): Promise<Partial<Look> | null> {
+  async find(video: HTMLVideoElement, body: Body, lane: number, lanes: number): Promise<Answer | null> {
     if (!video.videoWidth || !canLook(body, video.videoWidth / video.videoHeight)) return null;
     // A copy: a frame of the camera itself, held for a second, would leave the camera without one.
     const { closed } = this, picture = await createImageBitmap(video);

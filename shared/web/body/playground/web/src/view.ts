@@ -108,6 +108,8 @@ export function createView(canvas: HTMLCanvasElement) {
     /** The trackers are late: draw less, so that they get more of the GPU. False when there is nothing left to give. */
     giveWay(): boolean { if (strain >= 3) return false; strain++; frame(); return true; },
     get strain() { return strain; },
+    /** Still finding out what this one looks like. */
+    setMystery(lane: number, on: boolean) { dolls[lane]?.avatar.setMystery(on); },
     get looks() { return looks; },
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     /** `tilt`: how each lane's Wii Remote is rolled, radians. */

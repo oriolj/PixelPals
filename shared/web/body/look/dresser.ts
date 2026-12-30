@@ -7,6 +7,7 @@
  */
 import type { Body } from '../contract.ts';
 import { PLAIN, type Look } from '../look.ts';
+import type { Answer } from './decide.ts';
 import { LookFinder, settle } from './find.ts';
 
 const STILL = 0.8;       // seconds in the lane before the first look: they are still walking in
@@ -14,9 +15,10 @@ const FIRST = 2;         // answers before the avatar changes the first time: on
 const ENOUGH = 5;        // and for the last time: clothes that keep changing are worse than a detail that is wrong
 const GONE = 3;          // seconds away until somebody is forgotten
 const IDLE = 15;         // seconds with nobody to look at until the models' memory is given back
+const PATIENCE = 20;     // seconds of `looking` at most: somebody who cannot be read plays in plain clothes
 const RETRY = 0.4;       // seconds after a moment that was no good
 
-interface Seat { since: number; seen: number; tried: number; answers: Partial<Look>[]; visit: number; fixed: Partial<Look> }
+interface Seat { since: number; seen: number; tried: number; answers: Answer[]; visit: number; fixed: Partial<Look> }
 type Finder = Pick<LookFinder, 'find' | 'close'>;
 
 export class Dresser {
@@ -25,6 +27,7 @@ export class Dresser {
   private next = 0;
   private used = -Infinity;
   private open = false;
+  private now = 0;
   private broken = false;
   private readonly wear: (lane: number, look: Look | null) => void;
   private readonly finder: Finder;
@@ -35,7 +38,16 @@ export class Dresser {
   }
 
   /** Look at everybody again: somebody put a hat on. */
-  again(): void { for (const s of this.seats) { s.answers = []; s.visit++; } }
+  again(): void { for (const s of this.seats) { s.answers = []; s.visit++; s.since = this.now; } }
+
+  /** Is it still finding out what this one looks like? Then show that, and not a stranger's clothes. */
+  looking(lane: number): boolean {
+    const s = this.seats[lane];
+    return !this.broken && !!s && s.answers.length < FIRST && this.now - s.since < PATIENCE;
+  }
+
+  /** How many good looks at whoever is there, of how many. 0 for long: not facing the camera, or too far. */
+  looks(lane: number): string { return `${this.seats[lane]?.answers.length ?? 0}/${ENOUGH}`; }
 
   /** Somebody says what the camera got wrong. It holds until they leave; looking `again` does not undo it. */
   fix(lane: number, change: (look: Look) => Partial<Look>): void {
@@ -48,7 +60,8 @@ export class Dresser {
   private look(s: Seat): Look { return { ...dress(s.answers), ...s.fixed }; }
 
   update(now: number, bodies: readonly (Body | null)[], video: HTMLVideoElement): void {
-    if (this.seats.length !== bodies.length) this.seats = bodies.map(() => ({ since: 0, seen: -Infinity, tried: -Infinity, answers: [], visit: Math.random(), fixed: {} }));
+    this.now = now;
+    if (this.seats.length !== bodies.length) this.seats = bodies.map(() => ({ since: now, seen: -Infinity, tried: -Infinity, answers: [], visit: Math.random(), fixed: {} }));
     bodies.forEach((body, lane) => {
       const s = this.seats[lane];
       if (!body) return;
@@ -83,7 +96,7 @@ export class Dresser {
 }
 
 /** All answers together over a plain person: what nobody was sure of stays plain. */
-export function dress(answers: Partial<Look>[]): Look {
+export function dress(answers: Answer[]): Look {
   const look = { ...PLAIN, ...settle(answers) };
   if (look.child) look.beard = 'none';
   return look;

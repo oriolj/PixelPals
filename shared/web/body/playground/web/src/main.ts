@@ -25,7 +25,7 @@ import { createView } from './view.ts';
 const HOP = 0.45; // seconds, for the keyboard's jump
 const options = urlOptions(), query = new URLSearchParams(location.search);
 const numbers = document.querySelector<HTMLElement>('#numbers')!;
-let lanes = Math.min(4, Math.max(1, Number(query.get('lanes')) || 2));
+let lanes = Math.min(4, Math.max(1, Number(query.get('lanes')) || 1));
 let showNumbers = !query.has('nonumbers');
 const small = document.querySelector<HTMLCanvasElement>('#camera')!, pen = small.getContext('2d')!;
 let showCamera = !query.has('nocamera');
@@ -141,7 +141,10 @@ run<Event>({
       if (seat >= 0) { players.joinSeat(device, seat); view.setLook(seat, randomLook(rng)); }
     }
     clock += dt;
-    if (tracker) dresser?.update(performance.now() / 1000, tracker.bodies, tracker.video);
+    if (tracker && dresser) {
+      dresser.update(performance.now() / 1000, tracker.bodies, tracker.video);
+      for (let lane = 0; lane < lanes; lane++) view.setMystery(lane, !!tracker.bodies[lane] && dresser.looking(lane));
+    }
   },
   running: () => true,
   tick() {
@@ -188,5 +191,5 @@ function line(): string {
   if (performance.now() - at < 500) return shown;
   at = performance.now();
   const r = stats.report(), n = Math.round, { fps, quality } = (window as unknown as { __game?: { stats: { fps: number; quality: number } } }).__game?.stats ?? { fps: 0, quality: 0 };
-  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   L look again   G glasses   Ctrl+Q leave`;
+  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})   avatar looks ${puppets.map((_, lane) => dresser?.looks(lane) ?? '-').join(' ')}\n1-4 lanes   N numbers   C camera   L look again   G glasses   Ctrl+Q leave`;
 }

@@ -5,8 +5,8 @@
 import { SURE, type Body, type JointName } from '../contract.ts';
 import { CLOTHES, lab, nearest, type Lab, type Paint } from './colour.ts';
 import { LINEAR } from './light.ts';
-import { headOf, spot, wholeOf, type Spot, type Square } from './crops.ts';
-import { WORDS, type Word } from './words.ts';
+import { headOf, hipsSeen, spot, wholeOf, type Spot, type Square } from './crops.ts';
+import { KINDS, WORDS, type Kinds, type Part, type Word } from './words.ts';
 
 /** What a pixel is, in the model's own numbers. */
 export const PART = { background: 0, hair: 1, skin: 2, face: 3, clothes: 4, worn: 5 } as const;
@@ -19,12 +19,15 @@ export interface Vote { hex: string; share: number }
 export interface Measures {
   /** How much more the picture is like the word than like its opposite. */
   words: Record<Word, number>;
+  /** How sure each kind is, 0..1, together 1. */
+  kinds: Kinds;
   /** Something worn on the head, among all that is above the eyes. */ onHead: number;
   /** Something worn over the eyes. */ onEyes: number;
   /** Hair lower than the mouth, in squares of the head's unit. */ hairLow: number;
   /** How much of the forearms / shins is clothes and not skin. null: not seen. */ forearms: number | null; shins: number | null;
+  /** Are the legs in the picture at all? */ legs: boolean;
   /** How wide the trunk is, in shoulder-to-hip lengths. */ trunk: number | null;
-  skin: Lab | null; hair: Lab | null; hat: Vote | null; top: Vote | null; bottom: Vote | null; shoes: Vote | null;
+  skin: Lab | null; hair: Lab | null; hat: Vote | null; /** The darkest things round the mouth. */ beard: Lab | null; /** Cloth between the chin and the shoulders. */ neck: Vote | null; top: Vote | null; bottom: Vote | null; shoes: Vote | null;
 }
 
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
@@ -63,6 +66,12 @@ class Area {
     const [hex, most] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a));
     return { hex, share: most / pixels.length };
   }
+  /** The colour of the darkest third: a beard among skin and lips. */
+  dark(pixels: readonly number[], least: number): Lab | null {
+    if (pixels.length < least) return null;
+    const all = pixels.map((i) => this.lab(i)).sort((a, b) => a[0] - b[0]).slice(0, Math.ceil(pixels.length / 3));
+    return [0, 1, 2].map((c) => median(all.map((l) => l[c]))) as unknown as Lab;
+  }
   /** One colour for something that has one, like skin: the middle of its pixels, without the shadows. */
   middle(pixels: readonly number[], least: number): Lab | null {
     if (pixels.length < least) return null;
@@ -74,18 +83,22 @@ export function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b), half = sorted.length >> 1;
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
 }
+const dot = (a: readonly number[], b: Float32Array) => a.reduce((s, v, i) => s + v * b[i], 0);
 const mix = (a: Spot, b: Spot, t: number): Spot => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function measure(whole: Patch, head: Patch, wholeWords: Float32Array, headWords: Float32Array, body: Body, width: number, height: number): Measures {
+export function measure(whole: Patch, head: Patch, close: Record<Part, Float32Array>, body: Body, width: number, height: number): Measures {
   const H = new Area(head, headOf(body, width, height)), W = new Area(whole, wholeOf(body, width, height));
   const at = (n: JointName) => W.to(spot(body, n, width, height)), sure = (...n: JointName[]) => n.every((j) => body[j].sure >= SURE);
 
   const words = {} as Record<Word, number>;
   for (const [word, { of, like }] of Object.entries(WORDS)) {
-    const seen = of === 'head' ? headWords : wholeWords;
-    words[word as Word] = like.reduce((s, v, i) => s + v * seen[i], 0) * 100;
+    words[word as Word] = dot(like, close[of]) * 100;
   }
+  const kinds = Object.fromEntries(Object.entries(KINDS).map(([group, { of, like }]) => {
+    const lean = Object.entries(like).map(([kind, v]) => [kind, Math.exp(100 * (dot(v, close[of]) - 0.2))] as const), all = lean.reduce((s, [, v]) => s + v, 0);
+    return [group, Object.fromEntries(lean.map(([kind, v]) => [kind, v / all]))];
+  })) as Kinds;
 
   // The head, in its own unit: nose to shoulders.
   const nose = H.to(spot(body, 'nose', width, height)), u = SIDE / 2.5;
@@ -118,11 +131,14 @@ export function measure(whole: Patch, head: Patch, wholeWords: Float32Array, hea
   }
 
   return {
-    words, onHead: share(PART.worn, above), onEyes: share(PART.worn, eyes),
+    words, kinds, onHead: share(PART.worn, above), onEyes: share(PART.worn, eyes),
     hairLow: hair.filter((i) => i > (nose.y + 0.15 * u) * SIDE).length / (u * u),
     forearms: cover([['leftElbow', 'leftHand'], ['rightElbow', 'rightHand']], 0.15, 0.6), shins: cover([['leftKnee', 'leftFoot'], ['rightKnee', 'rightFoot']], 0.15, 0.6),
-    trunk: runs.length < 5 ? null : median(runs),
+    legs: hipsSeen(body),
+    trunk: runs.length < 5 || !hipsSeen(body) ? null : median(runs),
     skin: H.middle(face, 150), hair: H.middle(hair, 150), hat: H.vote(H.only(above, PART.worn), CLOTHES, 200),
+    beard: H.dark(H.box(nose.x - 0.3 * u, nose.y + 0.12 * u, nose.x + 0.3 * u, nose.y + 0.6 * u), 150),
+    neck: H.vote(H.only(H.box(nose.x - 0.35 * u, nose.y + 0.7 * u, nose.x + 0.35 * u, nose.y + 0.98 * u), PART.clothes, PART.worn), CLOTHES, 60),
     top: W.vote(W.only(W.along(mix(neck, hips, 0.15), mix(neck, hips, 0.8), 0.36 * across), PART.clothes), CLOTHES, 80),
     bottom: W.vote(W.only([...thigh('left'), ...thigh('right')], PART.clothes), CLOTHES, 60), shoes: W.vote(W.only([...foot('left'), ...foot('right')], PART.worn, PART.clothes), CLOTHES, 20),
   };
