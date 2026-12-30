@@ -2,8 +2,10 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>Bubble playground</title><link rel="icon" href="data:,">
 <style>
-html,body{margin:0;height:100%;background:#7fd0f5;overflow:hidden;cursor:none}canvas{display:block;width:100vw;height:100vh}
+html,body{margin:0;height:100%;background:#7fd0f5;overflow:hidden;cursor:none}#game{display:block;width:100vw;height:100vh}
+#camera{position:fixed;right:1.5vh;top:1.5vh;height:27vh;aspect-ratio:16/9;border-radius:1vh;border:.35vh solid #fff;background:#10131c}
+#camera[hidden]{display:none}
 #numbers{position:fixed;left:1.5vh;top:1.5vh;font:600 1.9vh/1.5 system-ui,sans-serif;color:#fff;background:#10131cb0;padding:.6vh 1.4vh;border-radius:1vh;white-space:pre}
 </style></head>
-<body><canvas id="game"></canvas><div id="numbers"></div><script type="module" src="/src/main.ts"></script></body>
+<body><canvas id="game"></canvas><canvas id="camera" hidden></canvas><div id="numbers"></div><script type="module" src="/src/main.ts"></script></body>
 </html>

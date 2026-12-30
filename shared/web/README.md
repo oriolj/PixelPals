@@ -6,7 +6,7 @@
 | `audio/` | synthesized sounds and music (WebAudio) | `shared/godot/autoload/sfx.gd` |
 | `host/` | `play.mjs`: build if stale, serve on localhost, run Chromium fullscreen, quit | the Godot runtime |
 | `runtime/` | `run.ts`: the loop, fixed tick, quit ring, URL parameters, `window.__game`; `quality.ts`; `extras.ts` | the Godot main loop, demo mode |
-| `body/` | the camera as a controller: a skeleton per lane, `puppet.ts` turns it into a pose; `mirror/` (`make mirror`) and `playground/` (`make playground`) try it | |
+| `body/` | the camera as a controller: a skeleton per lane, `puppet.ts` turns it into a pose, `picture.ts` draws the camera and the skeletons; `mirror/` (`make mirror`) and `playground/` (`make playground`) try it | |
 | `rng.ts` | seeded randomness | |
 | `tools/` | captures, sound rendering, virtual gamepads | `shared/tools/shots.py` |
 | `game.mk` | every make target of a web game | |

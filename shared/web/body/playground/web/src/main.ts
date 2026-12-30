@@ -3,8 +3,9 @@
  * measure it (camera, trackers and a three.js scene on one GPU, Wii Remotes, jumps). Not a finished game.
  * What there is to do: sim.ts. Without a camera, or beside it, the keyboard and pads move puppets too:
  * the stick moves the hands, A hops, and up holds both hands high.
- * Keys: 1-4 lanes, N numbers, Ctrl+Q (or Back+Start) leave. Demo screen: play.
+ * Keys: 1-4 lanes, N numbers, C camera window, Ctrl+Q (or Back+Start) leave. Demo screen: play.
  */
+import { drawPicture } from '@shared/body/picture.ts';
 import { Puppet, type Pose } from '@shared/body/puppet.ts';
 import { scriptedBody, type Puppeteer } from '@shared/body/scripted.ts';
 import { Stats } from '@shared/body/stats.ts';
@@ -22,14 +23,18 @@ const options = urlOptions(), query = new URLSearchParams(location.search);
 const numbers = document.querySelector<HTMLElement>('#numbers')!;
 let lanes = Math.min(4, Math.max(1, Number(query.get('lanes')) || 2));
 let showNumbers = !query.has('nonumbers');
+const small = document.querySelector<HTMLCanvasElement>('#camera')!, pen = small.getContext('2d')!;
+let showCamera = !query.has('nocamera');
 
 // Our own keys first: the loose-key player would take them for a press.
 addEventListener('keydown', (e) => {
   const digit = /^Digit([1-4])$/.exec(e.code);
-  if (e.ctrlKey || (!digit && e.code !== 'KeyN')) return;
+  if (e.ctrlKey || (!digit && e.code !== 'KeyN' && e.code !== 'KeyC')) return;
   e.stopImmediatePropagation();
   if (e.repeat) return;
-  if (digit) setLanes(Number(digit[1])); else showNumbers = !showNumbers;
+  if (digit) setLanes(Number(digit[1]));
+  else if (e.code === 'KeyN') showNumbers = !showNumbers;
+  else { showCamera = !showCamera; drawCamera(); }
 }, { capture: true });
 
 const players = new Players({ seatCount: 4 });
@@ -60,10 +65,20 @@ function setLanes(n: number): void {
 setLanes(lanes);
 
 if (tracker) {
-  tracker.onFrame = () => stats.frame(performance.now());
-  tracker.onTracked = (t) => { trouble = ''; stats.tracked(t); };
+  tracker.onFrame = () => { stats.frame(performance.now()); if (trouble) drawCamera(); };
+  tracker.onTracked = (t) => { trouble = ''; stats.tracked(t); drawCamera(); };
   tracker.onError = (why) => { trouble = why; console.error(`playground: ${why}`); };
   tracker.start().then(() => { trouble = 'loading the tracker'; }, (e) => { trouble = `no camera (${e.message}): keyboard and pads only`; });
+}
+
+/** Only when there is something new to show, 25-30 times a second: the game and the trackers need the GPU more. */
+function drawCamera(): void {
+  const { videoWidth, videoHeight } = tracker?.video ?? { videoWidth: 0, videoHeight: 0 };
+  small.hidden = !showCamera || !videoWidth;
+  if (small.hidden) return;
+  const h = Math.round(small.clientHeight * devicePixelRatio), w = Math.round((h * videoWidth) / videoHeight);
+  if (small.width !== w || small.height !== h) { small.width = w; small.height = h; small.style.aspectRatio = `${w}/${h}`; }
+  drawPicture(pen, tracker!.video, tracker!.bodies, { x: 0, y: 0, w, h });
 }
 
 /** A seat's buttons as a body. */
@@ -132,5 +147,5 @@ function line(): string {
   if (performance.now() - at < 500) return shown;
   at = performance.now();
   const r = stats.report(), n = Math.round, { fps, quality } = (window as unknown as { __game?: { stats: { fps: number; quality: number } } }).__game?.stats ?? { fps: 0, quality: 0 };
-  return shown = `game ${fps}/s (quality ${quality})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   Ctrl+Q leave`;
+  return shown = `game ${fps}/s (quality ${quality})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   Ctrl+Q leave`;
 }

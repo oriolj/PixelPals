@@ -65,6 +65,9 @@ The playground at 60 pictures/s, test clip as the camera, a window of 800x544 (s
 
 - **All lanes in one worker looked fine until a game drew beside it**, then the delay grew up to eight times. Each step of
   each tracker waits its turn behind the game's pictures, and in one worker those waits add up. In parallel they overlap.
+- **A small camera window with the skeletons** (`picture.ts`, C in the playground, on by default there) costs the laptop
+  about 4-10 ms of delay, and with 3 lanes some skeletons (30 to 24/s). One run each, same clip. It is drawn only when a
+  skeleton arrives, not at every picture. Good for finding your place in the lane; a game can show it only at the start.
 - So measure with a game drawing, always. The tables below are from before, with one worker and no game.
 
 ### By number of lanes, one worker for all, no game

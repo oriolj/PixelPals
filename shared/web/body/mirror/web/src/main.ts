@@ -4,14 +4,13 @@
  * Wii Remotes that are connected show their buttons, tilt and turn.
  * Keys: 1-4 lanes, R restart the numbers, P hide the picture, Ctrl+Q (or Back+Start on a pad) leave.
  */
-import { BONES, JOINTS, SURE, type Body } from '@shared/body/contract.ts';
+import { drawPicture, LANE_COLORS as COLORS, type Box } from '@shared/body/picture.ts';
 import { Stats } from '@shared/body/stats.ts';
 import { BodyTracker } from '@shared/body/tracker.ts';
 import { Players } from '@shared/input/players.ts';
 import { Wiimotes } from '@shared/input/wiimotes.ts';
 import { reportToHost } from '@shared/runtime/host.ts';
 
-const COLORS = ['#ffd84a', '#3fa7ff', '#ff9a3c', '#63c74d'];
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector('canvas')!, pen = canvas.getContext('2d')!;
 const players = new Players();
@@ -38,36 +37,13 @@ addEventListener('keydown', (e) => {
 });
 
 /** The camera's picture on the screen: all of it, centred. */
-function fit() {
+function fit(): Box {
   const { width: W, height: H } = canvas, ratio = (tracker.video.videoWidth || 16) / (tracker.video.videoHeight || 9);
   const w = Math.min(W, H * ratio), h = w / ratio;
   return { x: (W - w) / 2, y: (H - h) / 2, w, h };
 }
 
-function drawBody(body: Body, color: string, box: ReturnType<typeof fit>) {
-  const px = (j: { x: number; y: number }): [number, number] => [box.x + j.x * box.w, box.y + j.y * box.h];
-  pen.lineCap = 'round';
-  for (const [thick, ink] of [[box.h / 55, '#10131c'], [box.h / 90, color]] as const) {
-    pen.lineWidth = thick;
-    pen.strokeStyle = ink;
-    pen.beginPath();
-    for (const [a, b] of BONES) {
-      if (body[a].sure < SURE || body[b].sure < SURE) continue;
-      pen.moveTo(...px(body[a]));
-      pen.lineTo(...px(body[b]));
-    }
-    pen.stroke();
-  }
-  pen.fillStyle = '#fff';
-  for (const name of JOINTS) {
-    if (body[name].sure < SURE) continue;
-    pen.beginPath();
-    pen.arc(...px(body[name]), name.endsWith('Hand') ? box.h / 45 : box.h / 110, 0, 7);
-    pen.fill();
-  }
-}
-
-function drawNumbers(box: ReturnType<typeof fit>) {
+function drawNumbers(box: Box) {
   const r = stats.report(), size = Math.round(canvas.height / 36), n = Math.round;
   pen.font = `600 ${size}px system-ui, sans-serif`;
   pen.textBaseline = 'middle';
@@ -100,16 +76,7 @@ function draw(now: number) {
   const box = fit();
   pen.fillStyle = '#10131c';
   pen.fillRect(0, 0, W, H);
-  if (picture && tracker.video.videoWidth) {
-    pen.save();
-    pen.translate(box.x + box.w, box.y);
-    pen.scale(-1, 1);
-    pen.drawImage(tracker.video, 0, 0, box.w, box.h);
-    pen.restore();
-  }
-  pen.fillStyle = 'rgba(255,255,255,.6)';
-  for (let i = 1; i < tracker.lanes; i++) pen.fillRect(box.x + (i / tracker.lanes) * box.w - 2, box.y, 4, box.h);
-  tracker.bodies.forEach((body, i) => { if (body) drawBody(body, COLORS[i], box); });
+  drawPicture(pen, picture ? tracker.video : null, tracker.bodies, box);
   drawNumbers(box);
   if (players.quitProgress > 0) {
     pen.strokeStyle = '#fff';

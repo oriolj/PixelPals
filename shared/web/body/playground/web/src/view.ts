@@ -1,10 +1,10 @@
 /** Puppets on their islands, bubbles and stars. Reads the simulation, never changes it. */
 import * as THREE from 'three';
 import { BONES, JOINTS, type JointName } from '../../../contract.ts';
+import { LANE_COLORS as COLORS } from '../../../picture.ts';
 import type { Point } from '../../../puppet.ts';
 import { LANE, TOP, laneX, type Event, type State } from './sim.ts';
 
-export const COLORS = ['#ffd84a', '#3fa7ff', '#ff9a3c', '#63c74d'];
 const MAX_BUBBLES = 48, MAX_SPARKS = 400;
 const FOLLOW = 30; // how fast a puppet closes in on the newest skeleton, per second: hides the 25/s steps
 
