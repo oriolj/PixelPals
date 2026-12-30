@@ -196,6 +196,12 @@ What the first real player taught us (2026-12-30: "no glasses, no beard", then "
   drawing was as much to blame as the reading. The next two, each by somebody new, passed with 8 of 10. Still on their lists:
   a rounder, thicker beard, stubble that shows from afar, a longer head, brows closer together, a softer collar. Such recordings live outside the repo and are deleted afterwards.
 
+- **An open jacket over a t-shirt** (`layersOf` in `measure.ts`) is found by its cloth, not by words: row by row, is the sleeves' cloth on
+  both sides of another cloth down the chest? Ties, prints and hanging scarves look the same to that, so two more clues: an opening keeps
+  its width from row to row, a print does not; and CLIP must lean to "an open jacket". By daylight, 279 photos: 11 real ones found, 4 wrong
+  (two ties, a scarf, a print). The limits were chosen on the same photos, so expect a little worse. An open jacket of nearly the shirt's
+  own colour is left closed.
+- **Hair is not guessed when the top of the head is outside the picture** (somebody sitting close): it had come out as short and grey.
 - **Whoever cannot be read must not keep the others waiting**: always picking the player with the fewest answers did exactly that, for ever.
 - LiteRT's loader calls `importScripts`, which a module worker refuses: `look/models.ts` has the way round it.
 - onnxruntime-web was left out: under the house rule of 1000 stars (362 on 2026-12-30). LiteRT has 3.8k, MediaPipe 38k, CLIP 35k. The CLIP file
@@ -272,6 +278,7 @@ A tracker that is good enough: 20 skeletons/s or more and under 60 ms. That line
   adult get the same power from the same gesture. Legs are measured apart: a small child's are short for the torso, and
   with adult legs the puppet floated. Place things to reach from the player's own shoulders, not from the ground.
 - **A fast hand jumps.** Skeletons come 25 times a second: test the whole way between two of them, not only the ends.
+- **The head touches things as well** (Oriol, 2026-12-30: a bubble should pop on it), so nothing may appear or drift where a head rests.
 - **A hanging hand touches things too.** What appears beside the hips is gone before anybody sees it.
 - **A joint has a `sure`.** Below `SURE` it is a guess: keep the last good place for a moment, then relax.
   Losing somebody must never cost anything in the game.
