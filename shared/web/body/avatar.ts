@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { bake } from './bake.ts';
 import type { JointName } from './contract.ts';
+import type { Face } from './face.ts';
+import { Spring, type Head } from './head.ts';
 import type { Look } from './look.ts';
 import type { Point } from './puppet.ts';
 
@@ -17,13 +19,14 @@ export interface Avatar {
   /** Nobody knows yet what they look like: a pearly body, being dressed. Off: the last look given, also one given meanwhile. */
   setMystery(on: boolean): void;
   /** `joy` 0..1 opens the smile. `x`: where the lane's middle is. */
-  update(joints: Joints, x: number, joy: number, dt: number): void;
+  update(joints: Joints, x: number, joy: number, dt: number, head?: Head | null, face?: Face | null): void;
   /** Where the hand is in space, for things to hold. */
   hand(side: 'left' | 'right'): THREE.Object3D;
 }
 
 const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), dummy = new THREE.Object3D(), matrix = new THREE.Matrix4(), dummyColor = new THREE.Color(), along = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 const { smoothstep, lerp } = THREE.MathUtils;
+const NECK = 11; // how quick a head follows, per second (see Spring): calm, and still clearly the player's own
 
 /** Matte toy plastic with a little light round the edge, so that it stands out from any background. */
 function soft(color: THREE.ColorRepresentation, more: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
@@ -183,6 +186,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
   let eyes = new THREE.Object3D(), calm: THREE.Object3D | null = null, laugh: THREE.Object3D | null = null;
   let swarm: THREE.InstancedMesh[] = [];
   let R = 0.5, lift = 0, blinkIn = 2, smile = 0, looked = 0, worn = look, mystery = false;
+  const sway: Record<keyof Head, Spring> = { turn: new Spring(), nod: new Spring(), tilt: new Spring(), x: new Spring(), y: new Spring() };
   const at = {} as Record<JointName, THREE.Vector3>, glow = { value: 0 };
 
   function mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx): THREE.Mesh {
@@ -618,7 +622,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
       if (on) drawMystery();
       else dress(worn);
     },
-    update(joints, x, joy, dt) {
+    update(joints, x, joy, dt, looks = null) {
       const mid = (p: Point, q: Point) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
       const chest = mid(joints.leftShoulder, joints.rightShoulder), hips = mid(joints.leftHip, joints.rightHip);
       for (const n of Object.keys(joints) as JointName[]) {
@@ -644,9 +648,11 @@ export function createAvatar(look: Look, seat: string): Avatar {
       torso.position.copy(a);
       if (skirt) { skirt.position.set(x + hips.x, hips.y - 0.02, 0); skirt.rotation.z = -(chest.x - hips.x) * 0.3; }
 
-      const side = Math.max(-0.5, Math.min(0.5, joints.nose.x - chest.x));
-      head.position.set(x + chest.x + side * 0.9, Math.max(joints.nose.y - 0.3, chest.y + 0.17) + R * 0.98 + lift, 0.04);
-      head.rotation.set(0.04, side * 1.1, -side * 0.55 - (chest.x - hips.x) * 0.2);
+      // Without a face to go by the nose says where the head is, and a little where it looks.
+      const nose = Math.max(-0.5, Math.min(0.5, joints.nose.x - chest.x)), go = (k: keyof Head, want: number) => sway[k].follow(want, dt, NECK);
+      const side = go('x', looks ? looks.x : nose), up = go('y', looks ? looks.y : joints.nose.y - chest.y);
+      head.position.set(x + chest.x + side * 0.9, chest.y + Math.max(up - 0.3, 0.17) + R * 0.98 + lift, 0.04);
+      head.rotation.set(0.04 + go('nod', looks ? looks.nod : 0), go('turn', looks ? looks.turn : nose * 1.1), go('tilt', looks ? looks.tilt : -nose * 0.55 - (chest.x - hips.x) * 0.2), 'ZYX');
       a.set(x + chest.x, chest.y - 0.02, 0);
       b.copy(head.position).y -= R * 0.7;
       stretch(neck, a, b);

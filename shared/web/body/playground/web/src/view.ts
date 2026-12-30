@@ -139,7 +139,7 @@ export function createView(canvas: HTMLCanvasElement) {
         const { joints } = p.pose;
         d.at ??= structuredClone(joints);
         for (const n of JOINTS) { d.at[n].x += (joints[n].x - d.at[n].x) * (first ? 1 : near); d.at[n].y += (joints[n].y - d.at[n].y) * (first ? 1 : near); }
-        d.avatar.update(d.at, x0, p.pose.handsUp ? 1 : Math.min(1, d.joy), dt);
+        d.avatar.update(d.at, x0, p.pose.handsUp ? 1 : Math.min(1, d.joy), dt, p.pose.head, p.pose.face);
         if (p.wand) { d.wand.position.copy(d.avatar.hand(p.wand === 'leftHand' ? 'left' : 'right').position); d.wand.position.z += 0.08; d.wand.rotation.z = -tilt[lane]; }
       });
 

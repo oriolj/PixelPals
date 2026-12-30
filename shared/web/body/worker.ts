@@ -43,7 +43,7 @@ function track(frame: VideoFrame, wide: boolean) {
   pen.drawImage(frame, part.x, 0, part.width, displayHeight, (part.x - slice.x) * scale, 0, part.width * scale, height);
   clock = Math.max(clock + 1, Math.round(started));
   const marks = tracker.detectForVideo(canvas, clock).landmarks[0];
-  post({ body: marks ? toBody(marks, lane, lanes, OVER) : null, tookMs: performance.now() - started });
+  post({ body: marks ? toBody(marks, lane, lanes, OVER, displayWidth / displayHeight) : null, tookMs: performance.now() - started });
 }
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {

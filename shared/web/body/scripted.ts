@@ -8,6 +8,8 @@ export interface Puppeteer {
   lift?: number;
   /** Torsos to the side. */
   step?: number;
+  /** Radians, see head.ts. Absent: it looks where the hands point. */
+  head?: { turn: number; nod: number; tilt: number };
 }
 const TORSO = 0.22; // of the picture's height
 const AT: Record<JointName, [number, number]> = { // torsos from the hips, y down
@@ -29,5 +31,7 @@ export function scriptedBody(p: Puppeteer, lane: number, lanes: number, ratio = 
     }
     body[n] = { x: middle + ((x + (p.step ?? 0)) * TORSO) / ratio, y: 0.52 + (y - (p.lift ?? 0)) * TORSO, sure: 1 };
   }
+  const arms = [p.left, p.right].filter((arm) => arm !== undefined), sum = (k: 'x' | 'y') => arms.reduce((s, arm) => s + arm[k], 0) / Math.max(1, arms.length);
+  body.head = { ...(p.head ?? { turn: 0.5 * sum('x'), nod: -0.25 * sum('y'), tilt: -0.12 * sum('x') }), x: body.nose.x, y: body.nose.y };
   return body;
 }

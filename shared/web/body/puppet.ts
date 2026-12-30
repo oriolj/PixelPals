@@ -5,11 +5,17 @@
  * Give it the tracker's body every tick, the same one again while there is no newer. Joints the tracker is
  * not sure of go back to a standing pose, so legs hidden by a table still look like legs.
  */
+import type { Face } from './face.ts';
+import { CalmHead, type Head } from './head.ts';
 import { JOINTS, SURE, type Body, type Joint, type JointName } from './contract.ts';
 
 export interface Point { x: number; y: number }
 export interface Pose {
   joints: Record<JointName, Point>;
+  /** Which way the head looks, without noise. null: the face has not been seen, go by the nose. */
+  head: Head | null;
+  /** Calm. null: not known, the avatar blinks and smiles by itself. */
+  face: Face | null;
   /** Hips above (+) or below (-) where they are when standing. */
   rise: number;
   /** True for the one update in which a jump is noticed. */
@@ -45,6 +51,7 @@ export class Puppet {
   private lately: { at: number; rise: number }[] = [];
   private readonly sureAt: Partial<Record<JointName, number>> = {};
   private readonly rel = {} as Record<JointName, Point>;
+  private head = new CalmHead();
   private pose: Pose | null = null;
   private readonly middle: number;
   private readonly ratio: number;
@@ -85,7 +92,7 @@ export class Puppet {
     hips ??= { x: neck.x, y: neck.y + t };
     const feet = (['leftFoot', 'rightFoot'] as const).filter((n) => body[n].sure >= SURE).map((n) => (at(body[n]).y - hips.y) / t);
     const legs = feet.length ? Math.max(0.5, Math.min(2.4, Math.max(...feet))) : null;
-    if (fresh) { this.rest = hips.y; this.legs = legs ?? HIPS; this.armed = true; this.lately = []; for (const n of JOINTS) this.rel[n] = { x: STANDING[n][0], y: STANDING[n][1] }; }
+    if (fresh) { this.head = new CalmHead(); this.rest = hips.y; this.legs = legs ?? HIPS; this.armed = true; this.lately = []; for (const n of JOINTS) this.rel[n] = { x: STANDING[n][0], y: STANDING[n][1] }; }
 
     const rise = (this.rest - hips.y) / t;
     // Follow somebody who walks nearer or further. Slowly while crouching, or standing up would be a jump.
@@ -115,7 +122,8 @@ export class Puppet {
       joints[n] = { x: x + rel.x, y: Math.max(0, this.legs * TOY_LEGS + rise + y) };
     }
     const handsUp = joints.leftHand.y > joints.nose.y && joints.rightHand.y > joints.nose.y;
-    this.pose = { joints, rise, jumped, handsUp, seen: true };
+    const h = body.head, head = this.head.update(h ? { ...h, x: (h.x * this.ratio - neck.x) / t, y: (neck.y - h.y) / t } : null, now);
+    this.pose = { joints, head, face: body.face ?? null, rise, jumped, handsUp, seen: true };
     return true;
   }
 }

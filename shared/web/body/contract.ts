@@ -7,6 +7,9 @@
  * Each player stands in a LANE, an equal vertical slice of the picture, lane 0 on the left of the TV.
  * There is one tracker per lane: MediaPipe asked for three people in one picture finds only the biggest.
  */
+import type { Face } from './face.ts';
+import { headOf, type Head } from './head.ts';
+
 export const JOINTS = [
   'nose', 'leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftHand', 'rightHand',
   'leftHip', 'rightHip', 'leftKnee', 'rightKnee', 'leftFoot', 'rightFoot',
@@ -28,7 +31,8 @@ export const BONES: readonly [JointName, JointName][] = [
 
 /** `sure` 0..1: how sure the tracker is that the joint is in the picture and not hidden. */
 export interface Joint { x: number; y: number; sure: number }
-export type Body = Record<JointName, Joint>;
+/** `head`, `face`: only when they are seen. */
+export type Body = Record<JointName, Joint> & { head?: Head; face?: Face };
 /** Below this a joint is a guess: do not draw it or act on it. */
 export const SURE = 0.5;
 
@@ -44,8 +48,8 @@ export function sliceOf(lane: number, lanes: number, width: number, over = 0): S
   return { x: from * w, width: (to - from) * w };
 }
 
-/** One lane's MediaPipe landmarks (0..1 inside its slice, `over` included) as a body in the mirror. */
-export function toBody(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number, over = 0): Body {
+/** One lane's MediaPipe landmarks (0..1 inside its slice, `over` included) as a body in the mirror. `ratio`: the whole picture's width / height. */
+export function toBody(marks: readonly { x: number; y: number; visibility?: number }[], lane: number, lanes: number, over = 0, ratio = 16 / 9): Body {
   const body = {} as Body, slice = sliceOf(lane, lanes, 1, over);
   for (const name of JOINTS) {
     const spare = marks[SPARE[name] ?? SOURCE[name]];
@@ -53,6 +57,8 @@ export function toBody(marks: readonly { x: number; y: number; visibility?: numb
     if ((m.visibility ?? 0) < SURE && (spare.visibility ?? 0) >= SURE) m = spare;
     body[name] = { x: 1 - slice.x - m.x * slice.width, y: m.y, sure: m.visibility ?? 0 };
   }
+  const head = headOf(marks, ratio * slice.width);
+  if (head) body.head = { ...head, x: 1 - slice.x - head.x * slice.width };
   return body;
 }
 
