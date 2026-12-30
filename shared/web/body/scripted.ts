@@ -1,0 +1,33 @@
+/** Bodies without a camera, in the tracker's own terms: for the keyboard, pads, bots, demos and tests. */
+import { JOINTS, type Body, type JointName } from './contract.ts';
+
+export interface Puppeteer {
+  /** Where each hand points from its shoulder, length <= 1, y UP. Absent: hanging down. */
+  left?: { x: number; y: number }; right?: { x: number; y: number };
+  /** Torsos off the ground. */
+  lift?: number;
+  /** Torsos to the side. */
+  step?: number;
+}
+const TORSO = 0.22; // of the picture's height
+const AT: Record<JointName, [number, number]> = { // torsos from the hips, y down
+  nose: [0, -1.5], leftShoulder: [-0.35, -1], rightShoulder: [0.35, -1], leftElbow: [-0.5, -0.45], rightElbow: [0.5, -0.45],
+  leftHand: [-0.55, 0.1], rightHand: [0.55, 0.1], leftHip: [-0.2, 0], rightHip: [0.2, 0],
+  leftKnee: [-0.22, 0.9], rightKnee: [0.22, 0.9], leftFoot: [-0.25, 1.85], rightFoot: [0.25, 1.85],
+};
+const ARM = 1.15;
+
+export function scriptedBody(p: Puppeteer, lane: number, lanes: number, ratio = 16 / 9): Body {
+  const body = {} as Body, middle = (lane + 0.5) / lanes;
+  for (const n of JOINTS) {
+    let [x, y] = AT[n];
+    const arm = n.startsWith('left') ? p.left : p.right;
+    if (arm && (n.endsWith('Hand') || n.endsWith('Elbow'))) {
+      const far = n.endsWith('Hand') ? ARM : ARM / 2;
+      x = (n.startsWith('left') ? -0.35 : 0.35) + arm.x * far;
+      y = -1 - arm.y * far;
+    }
+    body[n] = { x: middle + ((x + (p.step ?? 0)) * TORSO) / ratio, y: 0.52 + (y - (p.lift ?? 0)) * TORSO, sure: 1 };
+  }
+  return body;
+}

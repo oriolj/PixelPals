@@ -8,8 +8,8 @@
  * Pictures stay in this page's memory: nothing is saved or sent. While the trackers are busy the
  * newest frame waits for them, but not for long: a slow machine skips frames instead of falling behind.
  */
-import type { Body } from './contract.ts';
-import type { FromWorker, ToWorker } from './worker.ts';
+import { oneLaneEach, type Body } from './contract.ts';
+import type { Delegate, FromWorker, ToWorker } from './worker.ts';
 
 /** One answer of the trackers. Times are performance.now() milliseconds. */
 export interface Tracked { bodies: (Body | null)[]; capturedAt: number; doneAt: number; tookMs: number }
@@ -23,24 +23,31 @@ export class BodyTracker {
   onFrame: () => void = () => {};
   onTracked: (t: Tracked) => void = () => {};
   onError: (why: string) => void = (why) => { throw new Error(why); };
-  private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  private busy = true; // until the trackers are loaded
+  private workers: Worker[] = [];
+  private readonly delegate: Delegate;
+  /** Lanes that still have to answer: to load, or for the picture `round`. */
+  private busy = 0;
+  private round = { at: 0, bodies: [] as (Body | null)[], tookMs: 0 };
   private waiting: { frame: VideoFrame; at: number; arrived: number } | null = null;
-  private wanted: number;
 
-  constructor(lanes: number) {
-    this.wanted = lanes;
-    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.hear(data);
-    this.worker.onerror = (e) => this.onError(e.message || 'the tracker could not load');
+  /** The GPU is faster on every machine tried, also with a game drawing. The CPU is for one that has no usable GPU. */
+  constructor(lanes: number, delegate: Delegate = 'GPU') {
+    this.delegate = delegate;
     this.setLanes(lanes);
   }
 
-  get lanes(): number { return this.wanted; }
+  get lanes(): number { return this.workers.length; }
   setLanes(lanes: number): void {
-    this.wanted = lanes;
+    for (const worker of this.workers) worker.terminate();
     this.bodies = Array.from({ length: lanes }, () => null);
-    this.busy = true;
-    this.tell({ lanes });
+    this.busy = lanes;
+    this.workers = this.bodies.map((_, lane) => {
+      const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.hear(lane, data);
+      worker.onerror = (e) => this.onError(e.message || 'the tracker could not load');
+      worker.postMessage({ lane, lanes, delegate: this.delegate } satisfies ToWorker);
+      return worker;
+    });
   }
 
   async start(): Promise<MediaTrackSettings> {
@@ -69,20 +76,30 @@ export class BodyTracker {
     if (this.busy || !this.waiting) return;
     const { frame, at, arrived } = this.waiting;
     this.waiting = null;
-    if (performance.now() - arrived > FRESH) return frame.close();
-    this.busy = true;
-    this.tell({ frame, at }, [frame]);
+    if (performance.now() - arrived <= FRESH) {
+      this.busy = this.workers.length;
+      this.round = { at, bodies: this.workers.map(() => null), tookMs: 0 };
+      for (const worker of this.workers) {
+        const copy = frame.clone(); // the same pixels, not a second picture
+        worker.postMessage({ frame: copy } satisfies ToWorker, [copy]);
+      }
+    }
+    frame.close();
   }
 
-  private hear(data: FromWorker): void {
-    if ('failed' in data) return this.onError(data.failed);
-    this.busy = false;
+  private hear(lane: number, data: FromWorker): void {
+    if ('failed' in data) this.onError(data.failed); // and go on: the next picture may work
+    this.busy--;
+    if ('body' in data) {
+      this.round.bodies[lane] = data.body;
+      this.round.tookMs = Math.max(this.round.tookMs, data.tookMs);
+    }
+    if (this.busy) return;
+    const { at, bodies, tookMs } = this.round;
+    this.round = { at: 0, bodies: [], tookMs: 0 };
     this.next();
-    // An answer to a frame sent before the lanes changed fits nobody.
-    if ('ready' in data || data.bodies.length !== this.wanted) return;
-    this.bodies = data.bodies;
-    this.onTracked({ bodies: data.bodies, capturedAt: data.at, doneAt: performance.now(), tookMs: data.tookMs });
+    if (!bodies.length) return; // that was the loading
+    this.bodies = oneLaneEach(bodies, this.bodies.map((b) => !!b), this.video.videoWidth / this.video.videoHeight);
+    this.onTracked({ bodies: this.bodies, capturedAt: at, doneAt: performance.now(), tookMs });
   }
-
-  private tell(message: ToWorker, transfer: Transferable[] = []): void { this.worker.postMessage(message, transfer); }
 }

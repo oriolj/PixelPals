@@ -62,7 +62,7 @@ export async function isStale(web, root = ROOT) {
   const own = (await readdir(web)).filter((n) => !n.startsWith('.') && !['dist', 'node_modules', 'tests', 'shots'].includes(n));
   const sources = await Promise.all([
     ...own.map((n) => newest(path.join(web, n))),
-    newest(path.join(root, 'shared/web'), ['tests', 'tools', 'host', 'node_modules', 'mirror', 'README.md']),
+    newest(path.join(root, 'shared/web'), ['tests', 'tools', 'host', 'node_modules', 'mirror', 'playground', 'README.md']),
     newest(path.join(root, 'pnpm-lock.yaml')),
   ]);
   return Math.max(...sources) > stamp.mtimeMs;

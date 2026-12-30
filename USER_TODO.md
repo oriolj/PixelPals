@@ -8,6 +8,9 @@ that game.
   the numbers). Let them raise their arms, jump, crouch and turn round, also in the evening light. Write in
   [docs/body-games.md](docs/body-games.md) the "seen" %, the longest gap and the delay per lane, and what
   confused it. Only you have the room and the children. Blocked: choosing the first body-tracked game.
+- [ ] **Play the bubble playground** (`make playground`), alone and with the children: do the puppets follow well enough,
+  does a small child's jump count, does the delay bother anybody? Write it in [docs/body-games.md](docs/body-games.md).
+  Agents tested it with a clip of still photos: nobody has moved in front of it yet.
 - [ ] **Connect a real Wii Remote** (pairing steps in [docs/body-games.md](docs/body-games.md#wii-remotes)), open
   the mirror and check that its line shows buttons, tilt and turn. Say which remotes you have: "Plus" or
   with the Motion Plus add-on, nunchuks, sensor bar. Agents tested only with a virtual one.

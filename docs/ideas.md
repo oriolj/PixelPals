@@ -63,6 +63,7 @@ Wii Remotes can add buttons and precision. For one or more 5-year-olds (also wit
 the 2-year-old. Everything learned so far, stack and measurements included: **[body-games.md](body-games.md)**.
 
 - [x] Tracking, Wii Remote reader and the test page (`make mirror`).
+- [x] A very small game that uses all of it: the bubble playground (`make playground`).
 - [ ] The mirror with the real children in the real room, and a real Wii Remote.
 - [ ] **A session on the delay between a movement and the screen** (Oriol, 2026-12-30): make it as short as
   possible, prediction included, as VR headsets do. Ideas and order: [body-games.md](body-games.md#roadmap-the-shortest-delay).

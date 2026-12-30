@@ -19,7 +19,7 @@ G_ := \033[32m
 Y  := \033[33m
 R  := \033[0m
 
-.PHONY: help list setup setup-tools setup-web mirror start demo test shots launcher launcher-window covers install-desktop tmux tmux-d tmux-n tmux-new-session
+.PHONY: help list setup setup-tools setup-web mirror playground start demo test shots launcher launcher-window covers install-desktop tmux tmux-d tmux-n tmux-new-session
 
 help: ## Show this help
 	@echo -e "  $(G_)On the TV: make launcher$(R)  (any pad or keyboard picks a game; hold Back+Start or Ctrl+Q to leave a game)"
@@ -59,7 +59,10 @@ $(POSE_MODEL):
 	@echo "$(POSE_SHA256)  $@.part" | sha256sum -c --quiet && mv $@.part $@
 
 mirror: setup-web $(POSE_MODEL) ## Try body tracking in this room: camera, lanes, skeletons, delay (ARGS="--windowed")
-	@shared/web/body/mirror/start.sh $(ARGS)
+	@shared/web/body/start.sh mirror $(ARGS)
+
+playground: setup-web $(POSE_MODEL) ## Bubble playground: a small game that tries the whole body-tracking stack (ARGS="--windowed")
+	@shared/web/body/start.sh playground $(ARGS)
 
 setup: setup-tools setup-web ## Shared tools (Godot, Python, web), then set up every built game
 	@for g in $(BUILT); do $(MAKE) --no-print-directory -C games/$$g setup; done

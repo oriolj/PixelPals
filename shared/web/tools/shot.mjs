@@ -4,6 +4,7 @@
 //   node shared/web/tools/shot.mjs <slug> film <screen> [--seconds=8]
 //       every frame of a scripted run -> shots/<screen>/f00001.png (covers, contact sheets)
 import { mkdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { openBrowser, openPage } from './browser.mjs';
@@ -17,7 +18,7 @@ if (!slug || !['look', 'film'].includes(mode) || !names.length
   console.error('usage: shot.mjs <slug> look <screen@seconds>... | film <screen>');
   process.exit(2);
 }
-const game = `${root}games/${slug}`;
+const game = `${process.env.COUCH_GAMES_DIR ? path.resolve(process.env.COUCH_GAMES_DIR) : `${root}games`}/${slug}`;
 const seed = opts.seed ?? 1;
 const crew = opts.crew ?? '111';
 const server = await createServer({ root: `${game}/web`, configFile: `${game}/web/vite.config.ts`, logLevel: 'error', server: { port: 0, hmr: false } });

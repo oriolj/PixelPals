@@ -16,7 +16,7 @@ const query = new URLSearchParams(location.search);
 const canvas = document.querySelector('canvas')!, pen = canvas.getContext('2d')!;
 const players = new Players();
 const wii = new Wiimotes(players);
-const tracker = new BodyTracker(Math.min(4, Math.max(1, Number(query.get('lanes')) || 2)));
+const tracker = new BodyTracker(Math.min(4, Math.max(1, Number(query.get('lanes')) || 2)), query.get('delegate') === 'CPU' ? 'CPU' : 'GPU');
 let stats = new Stats(tracker.lanes);
 let picture = !query.has('nopicture');
 let trouble = 'Opening the camera';

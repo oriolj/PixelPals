@@ -4,7 +4,8 @@ Games where the players' bodies are the controller (Kinect style). Started 2026-
 working notebook: add what each test and each game teaches, with the date, and correct what turns out wrong.
 **The repo is public: no names, no pictures or recordings of the family, no machine details here.**
 
-Status: the tracking and the Wii Remote reader exist and have a test page, the magic mirror. No game yet.
+Status: the tracking and the Wii Remote reader exist and have two pages to try them: the magic mirror and the
+bubble playground, a very small game. No real game yet.
 
 ## Who plays
 
@@ -16,13 +17,19 @@ One or more 5-year-olds (also with friends) and adults, about 2.5 m from the cam
 | Piece | Choice | Where |
 |---|---|---|
 | Camera | any UVC webcam, 720p, the more frames per second the better, about 90 degrees wide | |
-| Bodies | MediaPipe Pose Landmarker `lite`, one tracker per lane, GPU, in a worker, offline | `shared/web/body/` |
+| Bodies | MediaPipe Pose Landmarker `lite`, one tracker per lane, each in its own worker, GPU, offline | `shared/web/body/` |
+| Poses | `Puppet`: the skeleton in body units, jumps, hands up; the same for a child and an adult | `shared/web/body/puppet.ts` |
 | Buttons and precision | Wii Remotes, read by the TV host and streamed to the page | `shared/web/host/wiimotes.py`, `shared/web/input/wiimotes.ts` |
 | Game | Three.js, like the other web games | `shared/web/README.md` |
 
 `make mirror` opens the magic mirror: the picture, the lanes, the skeletons, the delay, and the Wii Remotes
 that are connected. `ARGS='--windowed --query "lanes=3"'`; keys 1-4 change the lanes, R restarts the
 numbers, P hides the picture. Run it first in any new room, or with any new camera or computer.
+
+`make playground` opens the bubble playground, which uses the whole stack at once: every player is a puppet; hands
+pop bubbles, a jump pops all of your own, everybody with both hands up blows a giant bubble until it bursts, and a Wii
+Remote's A throws stars. Keyboard and pads move puppets too (stick = hands, A = hop, up = both hands up). Start a new
+game by copying its shape: `sim.ts` (rules, no camera), `view.ts`, `bot.ts` (plays it for tests), `main.ts` (wiring).
 
 Turned down:
 
@@ -45,7 +52,22 @@ machines and cameras as new rows, with the date; do not overwrite old ones.
   are NOT in it, so what a player feels is longer. *Worst* = 95th percentile.
 - **Work**: time the trackers need for one picture, all lanes together. Above 33 ms a 30/s camera outruns them.
 
-### By number of lanes
+### With a game drawing: the numbers that count
+
+The playground at 60 pictures/s, test clip as the camera, a window of 800x544 (small: full screen is not measured yet).
+
+| Computer | Trackers | 1 lane | 2 lanes | 3 lanes |
+|---|---|---|---|---|
+| Laptop, Intel Wildcat Lake | GPU, **one worker per lane (in use)** | 29-30/s, 25-31 ms | 26-29/s, 34-43 ms | 24-28/s, 38-47 ms |
+| | CPU, one worker per lane | 26/s, 41 ms | 24/s, 47 ms | 20/s, 53 ms |
+| Mini PC, Radeon 780M, **busy with other work** | GPU, all lanes in one worker (before) | 25/s, 41 ms | 13/s, 149 ms | 11/s, 279 ms |
+| | GPU, one worker per lane | not measured | 17-22/s, 51-56 ms | 19/s, 54 ms |
+
+- **All lanes in one worker looked fine until a game drew beside it**, then the delay grew up to eight times. Each step of
+  each tracker waits its turn behind the game's pictures, and in one worker those waits add up. In parallel they overlap.
+- So measure with a game drawing, always. The tables below are from before, with one worker and no game.
+
+### By number of lanes, one worker for all, no game
 
 | Computer | Lanes | Skeletons/s | Delay, median | Delay, worst | Work |
 |---|---|---|---|---|---|
@@ -61,8 +83,7 @@ All but the full-screen row ran without a window. One run each of a few seconds;
 9 ms higher in another run, so do not read much into small differences. 4 lanes: never measured. No game was
 drawing at the same time: expect less with one.
 
-What it means for a game: two lanes suit both machines; three are comfortable on the Radeon and usable, but slower, on
-the laptop.
+What it means for a game: with one worker per lane, two and three lanes both work on the laptop.
 
 ### By pose model
 
@@ -92,7 +113,7 @@ On the laptop. It is the choice that moved the numbers most.
 the longest gap per lane. For tools, `__mirror.report()` in the page's console returns the same numbers.
 
 **Not known yet**: how well it follows real 5-year-olds, jumping, crouching or turning round; loose clothes;
-evening light; how a Three.js game and the trackers share a GPU; a real Wii Remote.
+evening light; the playground full screen; a real Wii Remote.
 
 ## Design rules so far
 
@@ -100,14 +121,17 @@ evening light; how a Three.js game and the trackers share a GPU; a real Wii Remo
   trackers; `oneLaneEach` leaves that person in one lane, but half a body is tracked badly. Show the lanes in the game's world (a platform, a boat, a spotlight), never as a line to obey.
 - **Forgiving targets.** With camera, tracking and screen the reaction is late: big targets, a wide time
   window, no rhythm game that needs exact beats from the body. Exact timing goes on a Wii Remote button.
-- **Measure in body units.** Divide by the player's own size (shoulder to hip), so that a 5-year-old and an
-  adult get the same power from the same gesture.
+- **Measure in body units.** `Puppet` divides by the player's own size (shoulder to hip), so that a 5-year-old and an
+  adult get the same power from the same gesture. Legs are measured apart: a small child's are short for the torso, and
+  with adult legs the puppet floated. Place things to reach from the player's own shoulders, not from the ground.
+- **A fast hand jumps.** Skeletons come 25 times a second: test the whole way between two of them, not only the ends.
+- **A hanging hand touches things too.** What appears beside the hips is gone before anybody sees it.
 - **A joint has a `sure`.** Below `SURE` it is a guess: keep the last good place for a moment, then relax.
   Losing somebody must never cost anything in the game.
 - **The mirror is flipped**: x grows to the right of the TV. `left` and `right` in joint names are the player's own.
 - **Pictures are never saved or sent.** To debug, record joint positions, not video, and keep them out of git.
-- **Playable without a camera**: the repo's keyboard rule holds, so a game takes a scripted or keyboard body too.
-  To build with the first game.
+- **Playable without a camera**: the repo's keyboard rule holds. `scriptedBody` makes a body from a stick, a bot or a test,
+  in the tracker's own terms, so that everything after the camera runs the same.
 
 ## Wii Remotes
 
@@ -119,13 +143,16 @@ evening light; how a Three.js game and the trackers share a GPU; a real Wii Remo
 - With `new Wiimotes(players)` a remote is also a normal device, `wii:<n>`, that takes a seat in any web game:
   d-pad or nunchuk to move, A, B, Plus = Start, Minus + Plus held = leave.
 - Division of work: the camera knows WHERE the hands are, the remote knows WHEN (buttons) and HOW the wrist turns.
-- Which remote belongs to which lane: not built. Idea: raise the hand that holds it and press A.
+- Which remote belongs to which lane: raise the hand that holds it and press A (`whoRaised` in the playground; B gives it
+  back). With one player nobody has to raise anything.
 - Values are raw. The accelerometer rests near 0 without gravity; the scale of both sensors is still to be
   measured on a real remote. Infrared pointing (needs a sensor bar) and rumble are not wired.
 - Tested with a virtual remote through the kernel (`shared/web/tools/fake-wiimote.py`): button, tilt, turn, about
   70 updates/s, unplugging. **Never with a real one**: pairing, remotes made by others and range are unknown.
-- Pairing on Linux: `bluetoothctl`, `scan on`, press the red SYNC button under the battery lid, then `pair`,
-  `trust` and `connect` with the address of "Nintendo RVL-CNT-01". From general knowledge, not tried here.
+- Pairing on Linux: `bluetoothctl`, `agent on`, `default-agent`, `scan on`, press the red SYNC button under the battery lid,
+  then `pair`, `trust` and `connect` with the address of "Nintendo RVL-CNT-01" while the lights blink. Not with 1+2: that
+  does not bond, and BlueZ refuses such devices by default (`ClassicBondedOnly` in `/etc/bluetooth/input.conf`).
+  From general knowledge, not tried here yet.
 
 ## Roadmap: the shortest delay
 
@@ -149,8 +176,8 @@ low as it goes, and to predict where the body is heading, as the Oculus / Quest 
   clip of somebody walking across, both lanes had a body in 58 of 250 answers, at most 0.7 torso lengths apart.
   With `oneLaneEach`: 0 of 250, and the person was never lost. Two real people hugging on the line may count as one.
 
-- MediaPipe's module loader works once per URL: a second tracker fails with "ModuleFactory not set". Each
-  tracker loads it with its own `?n`. A module worker needs the `vision_wasm_module_internal` files.
+- MediaPipe's module loader works once per worker: a second tracker in it fails with "ModuleFactory not set" (or needs the
+  loader under another URL). One worker per lane avoids it. A module worker needs the `vision_wasm_module_internal` files.
 - The first picture through a new tracker takes 1-2 s (shaders). `worker.ts` spends it on a blank picture.
 - Sending only pictures that arrive while the trackers are idle halves the rate as soon as the work comes near the
   camera's 33 ms; [the table above](#by-what-happens-to-a-picture-that-arrives-while-the-trackers-are-busy) has the numbers.
