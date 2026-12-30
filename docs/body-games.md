@@ -18,6 +18,7 @@ One or more 5-year-olds (also with friends) and adults, about 2.5 m from the cam
 |---|---|---|
 | Camera | any UVC webcam, 720p, the more frames per second the better, about 90 degrees wide | |
 | Bodies | MediaPipe Pose Landmarker `lite`, one tracker per lane, each in its own worker, GPU, offline | `shared/web/body/` |
+| Joining, menus, gestures | `Flow` (join, play, menu, away), `Gestures`, `Menu`, `Hud`: the same in every body game, see [The base](#the-base-of-every-body-game) | `shared/web/body/base/` |
 | Poses | `Puppet`: the skeleton in body units, jumps, hands up; the same for a child and an adult | `shared/web/body/puppet.ts` |
 | Buttons and precision | Wii Remotes, read by the TV host and streamed to the page | `shared/web/host/wiimotes.py`, `shared/web/input/wiimotes.ts` |
 | Game | Three.js, like the other web games | `shared/web/README.md` |
@@ -319,6 +320,29 @@ A tracker that is good enough: 20 skeletons/s or more and under 60 ms. That line
   then `pair`, `trust` and `connect` with the address of "Nintendo RVL-CNT-01" while the lights blink. Not with 1+2: that
   does not bond, and BlueZ refuses such devices by default (`ClassicBondedOnly` in `/etc/bluetooth/input.conf`).
   From general knowledge, not tried here yet.
+
+## The base of every body game
+
+Oriol, 2026-12-30: choosing the avatar, the menus and their gestures are the same in all of them, and everything can be done with the
+body alone. `shared/web/body/base/`; the playground is the example (`main.ts`). The rules are pure and tested, `hud.ts` draws them.
+
+| Gesture | Means | Held | How it is told apart |
+|---|---|---|---|
+| both arms stretched up | ready: this is my avatar, start | 1.2 s | elbows well above the shoulders |
+| a hand on the nose, the other up | a new avatar: the head swells, bursts, and the camera looks again | 2.6 s | |
+| arms crossed in an X | the menu; in a menu, back | 1 s | hands at the shoulders: folded arms have them at the elbows |
+| elbows out, forearms up (strongman) or down (scarecrow) | the game's own; playground: a fountain, a shower | 0.6 s | upper arms level |
+| a hand over a card | choose it | 1.2 s, or make a fist | leaving the game: 2.4 s and no fist |
+
+- **Held, never flicked**, with a ring that fills: a small child is slow, and nobody does it by accident. After it is done it must be let go.
+- **No swipes.** All cards of a page are on the screen, four at most; more go on another page.
+- **A hand over the screen** counts from the chest, and less than an arm's length reaches the edge. The higher hand points; a hanging one does
+  not. While any gesture is being made no hand points (crossed arms lie on the middle cards), and a new page is deaf for 0.6 s.
+- **A fist only counts on a card on which the hand was open first**: a hand at rest reads as closed 3 times in 10.
+- **Pictures, no words**: what can be done now is shown small up the left edge, and above each avatar what that player is asked for.
+- Pads and keys do it all too: Start or Escape, the stick along the cards, A, B.
+- Nobody in the picture for 4 s: the game waits, and goes on by itself.
+- Checked with scripted bodies. On the real camera only the hand on the nose has been seen to work so far (2026-12-30).
 
 ## Roadmap: the shortest delay
 

@@ -22,6 +22,7 @@ export function botMove(state: State, lane: number, lanes: number, t: number): P
   const known = { face: mood(t + lane * 4), fists: fists(t + lane) };
   if (t % 14 > 10.5) return { ...known, left: { x: -0.2, y: 0.95 }, right: { x: 0.2, y: 0.95 } };
   if (t % 28 > 20 && t % 28 < 23.4) return { fists: { left: 0, right: 0 }, left: { x: 0.33, y: 0.45 }, right: { x: 0.25, y: 1.1 } }; // a finger on the nose
+  if (t % 28 > 24 && t % 28 < 25.2) return { bent: t % 56 > 28 ? -1 : 1 };
   const lift = beat > 6 && beat < 6.45 ? 0.55 * Math.sin(((beat - 6) / 0.45) * Math.PI) : 0;
   const move: Puppeteer = { ...known, lift, step: Math.sin(t * 0.8 + lane) * 0.4 };
   const x0 = laneX(lane, lanes) + move.step!, shoulders = 2.44;

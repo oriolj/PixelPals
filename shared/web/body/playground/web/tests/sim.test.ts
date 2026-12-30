@@ -1,16 +1,17 @@
 import { expect, it } from 'vitest';
+import { IDLE, type Held } from '../../../base/gestures.ts';
 import { Puppet } from '../../../puppet.ts';
 import { scriptedBody, type Puppeteer } from '../../../scripted.ts';
 import { botMove } from '../src/bot.ts';
-import { createSim, HEADLESS, headSize, REGROWN, TICK, whoRaised, type Event, type Hand } from '../src/sim.ts';
+import { createSim, TICK, whoRaised, type Event, type Hand } from '../src/sim.ts';
 
 type Move = Puppeteer & { fire?: boolean; wand?: Hand };
-function play(seconds: number, lanes: number, move: (lane: number, t: number, sim: ReturnType<typeof createSim>) => Move | null, seed = 1) {
+function play(seconds: number, lanes: number, move: (lane: number, t: number, sim: ReturnType<typeof createSim>) => Move | null, seed = 1, held: (lane: number, t: number) => Readonly<Held> = () => IDLE) {
   const sim = createSim(lanes, seed), puppets = Array.from({ length: lanes }, (_, i) => new Puppet(i, lanes)), events: Event[] = [];
   for (let t = 0; t < seconds; t += TICK) {
     events.push(...sim.step(puppets.map((p, lane) => {
       const m = move(lane, t, sim);
-      return { pose: p.update(m && scriptedBody(m, lane, lanes), t), wand: m?.wand ?? null, fire: !!m?.fire };
+      return { pose: p.update(m && scriptedBody(m, lane, lanes), t), wand: m?.wand ?? null, fire: !!m?.fire, held: held(lane, t) };
     })));
   }
   const count = (type: Event['type'], lane?: number) => events.filter((e) => e.type === type && (lane === undefined || ('lane' in e && e.lane === lane))).length;
@@ -73,17 +74,19 @@ it('a head pops what it touches, and somebody who stands still pops nothing', ()
   expect(run(20, (t) => Math.sin(t * 2) * 1.1)).toBeGreaterThan(5);
 });
 
-it('a finger on the nose and the other hand up: the head swells, bursts once, and a new one grows', () => {
-  const nose = { left: { x: 0.33, y: 0.45 }, right: { x: 0.25, y: 1.1 } };
-  const { count, sim } = play(9, 2, (lane, t) => (lane === 0 && t > 1 && t < 4.4 ? nose : {}));
-  expect([count('boom', 0), count('boom', 1), count('giant')]).toEqual([1, 0, 0]);
-  expect(headSize(sim.state.players[0])).toBe(1);
-  let biggest = 0;
-  const short = play(6, 1, (_, t, { state }) => { biggest = Math.max(biggest, headSize(state.players[0])); return t > 1 && t < 2.5 ? nose : {}; });
-  expect(short.count('boom')).toBe(0); // let go in time: it shrinks again
-  expect(biggest).toBeGreaterThan(1.4);
-  expect(headSize(short.sim.state.players[0])).toBe(1);
-  expect(play(6, 1, () => ({ left: nose.left })).count('boom')).toBe(0); // a chin in a hand is only that
-  expect(headSize({ swell: 0, burst: HEADLESS })).toBeCloseTo(0);
-  expect(headSize({ swell: 0, burst: REGROWN })).toBe(1);
+it('a head that bursts takes the bubbles of its lane along, a fountain and a shower bring some', () => {
+  const once = (done: 'again' | 'strong' | 'droop') => play(4, 2, () => ({}), 1, (lane, t) => (lane === 0 && Math.abs(t - 3) < TICK / 2 ? { ...IDLE, done } : IDLE));
+  const boom = once('again');
+  expect([boom.count('boom', 0), boom.count('boom', 1)]).toEqual([1, 0]);
+  expect(boom.count('pop', 0)).toBeGreaterThan(boom.count('pop', 1));
+  const mine = (r: ReturnType<typeof play>) => r.sim.state.bubbles.filter((b) => b.lane === 0);
+  expect(mine(once('strong')).length).toBeGreaterThan(mine(play(4, 2, () => ({}))).length);
+  expect(play(6, 1, () => ({}), 1, (_, t) => (Math.abs(t - 2) < TICK / 2 ? { ...IDLE, done: 'droop' } : IDLE)).count('pop')).toBeGreaterThan(play(6, 1, () => ({})).count('pop')); // on the head
+});
+
+it('before the game and in a menu everybody moves and nothing appears', () => {
+  const sim = createSim(1, 1), puppet = new Puppet(0, 1), types = new Set<string>();
+  for (let t = 0; t < 5; t += TICK) for (const e of sim.step([{ pose: puppet.update(scriptedBody({ lift: t % 1 < 0.3 ? 0.5 : 0 }, 0, 1), t), wand: null, fire: false }], true)) types.add(e.type);
+  expect([...types]).toEqual(['arrive']);
+  expect(sim.state.bubbles).toEqual([]);
 });

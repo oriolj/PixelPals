@@ -754,6 +754,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
       if ((blinkIn -= dt) < 0) blinkIn = 1.5 + Math.random() * 3.5;
       // The player's own face, or without one a face that blinks and is glad by itself.
       const blink = blinkIn < 0.12 ? 1 : 0, m = seen ?? { left: blink, right: blink, mouth: joy * 0.85, smile: joy, brows: joy * 0.4 }, blown = Math.min(1, Math.max(0, balloon - 1) * 0.8), wander = mystery ? 0.07 : 0.008;
+      face?.goCrazy(Math.max(0, (Math.max(0, balloon - 1) / 2) ** 0.7 - 0.12) / 0.88, glow.value);
       face?.set(
         mood.left.follow(m.left * (1 - blown), dt, 45), mood.right.follow(m.right * (1 - blown), dt, 45), Math.max(0, mood.mouth.follow(Math.max(m.mouth, blown * 0.7), dt, 26)),
         mood.smile.follow(m.smile > 0 ? 0.3 + 0.7 * m.smile : 0.3 + 1.2 * m.smile, dt, 14), mood.brows.follow(Math.max(m.brows, blown), dt, 14), // at rest a friendly face

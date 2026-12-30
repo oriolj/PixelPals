@@ -10,6 +10,7 @@ export interface PaintedFace {
   jaw: { value: number };
   /** Closed eyes 0..1 (left on the TV first), mouth 0..1, smile and brows -1..1, and where the eyes look, in head radii. */
   set(left: number, right: number, mouth: number, smile: number, brows: number, gazeX: number, gazeY: number): void;
+  /** 0..1: rolling eyes that grow, a tongue, at last spirals. `time` in seconds moves it. */ goCrazy(by: number, time: number): void;
 }
 export interface FaceColors { eye: THREE.Color; lips: THREE.Color; brow: THREE.Color; cheeks: THREE.Color }
 
@@ -35,7 +36,7 @@ export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors:
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * 0.008, p.getY(i) + n.getY(i) * 0.008, p.getZ(i) + n.getZ(i) * 0.008);
 
   const jaw = { value: 0 }, uniforms = {
-    jaw, lids: { value: new THREE.Vector2() }, mouth: { value: new THREE.Vector3(0, 0.3, 0) }, gaze: { value: new THREE.Vector2() },
+    jaw, crazy: { value: 0 }, time: { value: 0 }, lids: { value: new THREE.Vector2() }, mouth: { value: new THREE.Vector3(0, 0.3, 0) }, gaze: { value: new THREE.Vector2() },
     eyeColor: { value: colors.eye }, lipColor: { value: colors.lips }, browColor: { value: colors.brow }, cheekColor: { value: colors.cheeks },
     // where: eye x, mouth y, brow thickness (0: only eyes), cheeks
     where: { value: new THREE.Vector4(more.eyeX, more.mouthY, more.plain ? 0 : more.grownup ? 0.052 : 0.034, more.plain || more.beard ? 0 : 1) },
@@ -47,7 +48,7 @@ export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors:
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float jaw; attribute vec2 flat2; varying vec2 f;').replace('#include <begin_vertex>', `${JAW}\n  f = flat2;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 f; uniform vec2 lids, gaze, eyeSize; uniform vec3 mouth, eyeColor, lipColor, browColor, cheekColor; uniform vec4 where;
+      varying vec2 f; uniform vec2 lids, gaze, eyeSize; uniform vec3 mouth, eyeColor, lipColor, browColor, cheekColor; uniform vec4 where; uniform float crazy, time;
       float shiny = 0.;
       // paint over what is there
       void over(inout vec4 to, vec3 c, float by) { by = clamp(by, 0., 1.); float a = by + to.a * (1. - by); to.rgb = mix(to.rgb * to.a, c, by) / max(a, 1e-4); if (to.a <= 0.) to.rgb = c; to.a = a; }
@@ -70,13 +71,30 @@ export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors:
         float steep = mix(clamp(abs(q.x) / max(.25, sqrt(1. - x2)), 0., 2.5), .7 * abs(q.x), shut);
         over(to, eyeColor, fill(thick - length(vec2(ends, l.y / sqrt(1. + steep * steep)))));
       }
+      // About to burst: white balls that grow and beat, pupils that shrink and roll against each other, at last spirals.
+      void googly(inout vec4 to, float s) {
+        float grow = smoothstep(.1, .55, crazy), dizzy = smoothstep(.72, .84, crazy), r = mix(eyeSize.x, .195 + .045 * s * sin(time * 5.) * crazy, grow) + .016 * crazy * sin(time * (9. + 14. * crazy) + s);
+        vec2 q = f - vec2(s * (where.x + .035 * grow), .03);
+        float d = length(q), roll = s * time * (4. + 9. * crazy) + s;
+        vec2 p = q - vec2(cos(roll), sin(roll)) * r * .5 * smoothstep(.15, .5, crazy);
+        float pupil = r * mix(.8, .27, grow);
+        vec3 c = mix(vec3(1.), eyeColor, fill(pupil - length(p)) * (1. - dizzy));
+        c = mix(c, vec3(1.), fill(pupil * .3 - length(p - pupil * vec2(.3, .35))));
+        c = mix(c, vec3(.8, .06, .2), dizzy * smoothstep(-.25, .25, sin(2. * atan(q.y, q.x) + 13. * d / r - s * time * 14.)));
+        over(to, eyeColor, fill(r + .017 - d));
+        over(to, c, fill(r - d));
+        shiny = max(shiny, fill(r - d));
+      }
       vec4 painted() {
         vec4 to = vec4(0.);
         float s = f.x < 0. ? -1. : 1., ax = abs(f.x);
         if (where.w > 0.) { vec2 c = (f - vec2(s * (where.x + .13), -.27 + .03 * max(mouth.y, 0.))) / vec2(.2, .135); over(to, cheekColor, .5 * exp(-dot(c, c) * 1.6) * smoothstep(.61, .5, ax)); }
-        eye(to, s, s < 0. ? lids.x : lids.y);
+        if (crazy > .1) {
+          over(to, vec3(.85, .08, .05), .42 * smoothstep(.3, 1., crazy) * smoothstep(.6, .3, length(f * vec2(1., .85))));
+          googly(to, s);
+        } else eye(to, s, s < 0. ? lids.x : lids.y);
         if (where.z > 0.) {
-          float x = (ax - where.x - .01) / .185, thick = where.z * (1. - .35 * smoothstep(-.6, 1.1, x)), surprise = max(mouth.z, 0.), cross = max(-mouth.z, 0.);
+          float x = (ax - where.x - .01) / .185, thick = where.z * (1. - .35 * smoothstep(-.6, 1.1, x)), mad = mouth.z + crazy * 1.5 * s * sin(time * 7.), surprise = max(mad, 0.) + crazy * .6, cross = max(-mad, 0.);
           float y = .325 + .1 * surprise - .035 * cross - .055 * x * x * (1. + surprise) - x * .012 + cross * .07 * x;
           float bend = (-.11 * x + cross * .07) / .185;
           over(to, browColor, fill(thick - length(vec2(max(0., abs(x) - 1. + thick * 2.) * .185, (f.y - y) / sqrt(1. + bend * bend)))));
@@ -93,6 +111,14 @@ export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors:
           c = mix(c, vec3(.97, .96, .93), fill((f.y - upper + bite) * e) * fill((.86 - abs(u)) * w) * smoothstep(.12, .3, open));
           over(to, c, inside);
           shiny = max(shiny, inside * .6);
+          float lick = smoothstep(.35, .6, crazy) * .2;
+          if (lick > 0.) {
+            vec2 k = f - vec2(0., upper - deep * .45);
+            k.x -= sin(time * 12. + k.y * 9.) * .3 * max(0., -k.y);
+            float d = length(vec2(k.x, k.y + clamp(-k.y, 0., lick)));
+            over(to, vec3(.45, .03, .07), fill(.094 - d) * step(k.y, 0.));
+            over(to, mix(vec3(.95, .25, .3), vec3(.7, .1, .16), fill(.007 - abs(k.x)) * step(-k.y, lick)), fill(.083 - d) * step(k.y, 0.));
+          }
           float line = min(length(vec2(end, (f.y - upper) * e)), open > .03 ? length(vec2(end, (f.y - lower) * mix(1., .55, u2))) : 9.);
           over(to, lipColor, fill(mix(.0135, .011, open) + .004 * (1. - u2) - line));
         }
@@ -105,6 +131,7 @@ export function paintFace(spot: (x: number, y: number) => THREE.Vector3, colors:
   mesh.renderOrder = 1;
   return {
     mesh, jaw,
+    goCrazy(by, time) { uniforms.crazy.value = by; uniforms.time.value = time; },
     set(left, right, open, smile, brows, gazeX, gazeY) {
       uniforms.lids.value.set(left, right);
       uniforms.mouth.value.set(open, smile, brows);

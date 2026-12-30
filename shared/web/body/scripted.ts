@@ -6,6 +6,8 @@ import { JOINTS, type Body, type JointName } from './contract.ts';
 export interface Puppeteer {
   /** Where each hand points from its shoulder, length <= 1, y UP. Absent: hanging down. */
   left?: { x: number; y: number }; right?: { x: number; y: number };
+  /** Both upper arms level to the sides, the forearms straight up (1) or down (-1). Goes before `left` and `right`. */
+  bent?: 1 | -1;
   /** Torsos off the ground. */
   lift?: number;
   /** Torsos to the side. */
@@ -35,6 +37,7 @@ export function scriptedBody(p: Puppeteer, lane: number, lanes: number, ratio = 
       x = (n.startsWith('left') ? -0.35 : 0.35) + arm.x * far;
       y = -1 - arm.y * far;
     }
+    if (p.bent && /Hand|Elbow/.test(n)) { x = (n.startsWith('left') ? -1 : 1) * 0.88; y = n.endsWith('Hand') ? -1 - 0.62 * p.bent : -1; }
     body[n] = { x: middle + ((x + (p.step ?? 0)) * TORSO) / ratio, y: 0.52 + (y - (p.lift ?? 0)) * TORSO, sure: 1 };
   }
   const arms = [p.left, p.right].filter((arm) => arm !== undefined), sum = (k: 'x' | 'y') => arms.reduce((s, arm) => s + arm[k], 0) / Math.max(1, arms.length);

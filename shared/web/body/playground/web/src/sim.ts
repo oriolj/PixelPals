@@ -1,10 +1,12 @@
 /**
  * The bubble playground's rules. No three.js, no camera: poses in, events out. Nothing can be lost.
  *   hands and heads pop bubbles · a jump pops all of yours · a Wii Remote's A throws a star from the hand that holds it ·
- *   everybody with both hands up blows the giant bubble until it bursts ·
- *   a hand on the nose and the other one up blows up the own head like a balloon, until it bursts and a new one grows
+ *   everybody with both arms up blows the giant bubble until it bursts ·
+ *   a strongman's arms make a fountain of bubbles, a scarecrow's a shower that falls on the own head ·
+ *   a head that swells (../../../base/gestures.ts) pops what it touches, and all of yours when it bursts
  */
 import type { Point, Pose } from '../../../puppet.ts';
+import { armsUp, headSize, IDLE, type Held } from '../../../base/gestures.ts';
 import { createRng } from '../../../../rng.ts';
 
 export const TICK = 1 / 60;
@@ -16,40 +18,23 @@ const HAND = 0.32;
 const HEAD = { r: 0.48, up: 0.25 };
 const PER_PLAYER = 4;
 const GIANT_SECONDS = 2.5;
-const SWELL_SECONDS = 2.6;
-/** A finger on the nose: this near, in torsos, and to stay there. The tracker sees a hand before a face badly. */
-const TOUCH = { from: 0.42, until: 0.62 };
-/** Seconds without a head, and until the new one is there. */
-export const HEADLESS = 1, REGROWN = 1.6;
+const MANY = 7; // bubbles in a fountain or a shower
 
 export type Hand = 'leftHand' | 'rightHand';
-export interface Bubble { id: number; lane: number; x: number; y: number; r: number; hue: number; age: number; sway: number }
+export interface Bubble { id: number; lane: number; x: number; y: number; r: number; hue: number; age: number; sway: number; /** Up, torsos a second. */ vy: number }
 export interface Star { id: number; lane: number; x: number; y: number; vx: number; vy: number; age: number }
-export interface Player { pose: Pose | null; hands: Record<Hand, Point> | null; head: Point | null; wand: Hand | null; nextBubble: number; touching: boolean; /** The head as a balloon: 0 as always .. 1 it bursts. */ swell: number; /** Seconds since it burst. */ burst: number }
+export interface Player { pose: Pose | null; hands: Record<Hand, Point> | null; head: Point | null; wand: Hand | null; nextBubble: number; held: Readonly<Held> }
 export type Event =
   | { type: 'pop'; x: number; y: number; r: number; hue: number; lane: number }
-  | { type: 'jump' | 'arrive'; x: number; lane: number }
+  | { type: 'jump' | 'arrive' | 'strong' | 'droop'; x: number; lane: number }
   | { type: 'star'; x: number; y: number; lane: number }
   | { type: 'boom'; x: number; y: number; lane: number }
   | { type: 'giant'; x: number; y: number };
 export interface State { time: number; players: Player[]; bubbles: Bubble[]; stars: Star[]; giant: number }
 /** `wand`: the hand that holds a Wii Remote; `fire`: its A was pressed since the last tick. */
-export interface Input { pose: Pose | null; wand: Hand | null; fire: boolean }
+export interface Input { pose: Pose | null; wand: Hand | null; fire: boolean; held?: Readonly<Held> }
 
 export const laneX = (lane: number, lanes: number): number => (lane - (lanes - 1) / 2) * LANE;
-
-/** How big a head is drawn: 1 as always, 3 about to burst, 0 none. */
-export function headSize({ swell, burst }: Pick<Player, 'swell' | 'burst'>): number {
-  if (burst < HEADLESS) return 0;
-  if (burst < REGROWN) { const t = (burst - HEADLESS) / (REGROWN - HEADLESS) - 1; return 1 + 2.7 * t ** 3 + 1.7 * t ** 2; } // a little too far, and back
-  return 1 + 2 * swell ** 1.4;
-}
-
-/** One hand on the nose and the other above the head. */
-function onNose({ joints: { nose, leftHand, rightHand } }: Pose, before: boolean): boolean {
-  const near = (h: Point) => Math.hypot(h.x - nose.x, h.y - nose.y) < (before ? TOUCH.until : TOUCH.from), up = (h: Point) => h.y > nose.y + (before ? 0.1 : 0.3);
-  return (near(leftHand) && up(rightHand)) || (near(rightHand) && up(leftHand));
-}
 
 const shoulders = ({ joints }: Pose): number => (joints.leftShoulder.y + joints.rightShoulder.y) / 2;
 
@@ -65,39 +50,45 @@ export function createSim(lanes: number, seed: number) {
   let ids = 0;
   const state: State = {
     time: 0, giant: 0, bubbles: [], stars: [],
-    players: Array.from({ length: lanes }, () => ({ pose: null, hands: null, head: null, wand: null, nextBubble: 0, touching: false, swell: 0, burst: Infinity })),
+    players: Array.from({ length: lanes }, () => ({ pose: null, hands: null, head: null, wand: null, nextBubble: 0, held: IDLE })),
   };
 
-  function step(inputs: readonly Input[]): Event[] {
+  /** `calm`: before the game and in its menus. Everybody moves, nothing appears, nothing pops. */
+  function step(inputs: readonly Input[], calm = false): Event[] {
     const events: Event[] = [], { players } = state;
     state.time += TICK;
     const pop = (b: Bubble) => { b.age = -1; events.push({ type: 'pop', x: b.x, y: b.y, r: b.r, hue: b.hue, lane: b.lane }); };
 
     players.forEach((p, lane) => {
-      const { pose, wand, fire } = inputs[lane], x0 = laneX(lane, lanes);
+      const { pose, wand, fire, held = IDLE } = inputs[lane], x0 = laneX(lane, lanes);
       if (pose && !p.pose) { events.push({ type: 'arrive', x: x0, lane }); p.nextBubble = state.time + 0.5; }
       p.pose = pose;
       p.wand = wand;
-      p.burst += TICK;
-      p.touching = !!pose?.seen && p.burst > REGROWN && onNose(pose, p.touching);
-      p.swell = Math.max(0, p.swell + (p.touching ? 1 : -1.2) * (TICK / SWELL_SECONDS));
+      p.held = held;
       if (!pose?.seen) { p.hands = p.head = null; return; }
       const place = (at: Point): Point => ({ x: x0 + at.x, y: at.y });
       const now = { leftHand: place(pose.joints.leftHand), rightHand: place(pose.joints.rightHand) }, before = p.hands ?? now;
-      const head = place({ x: pose.joints.nose.x, y: pose.joints.nose.y + HEAD.up + HEAD.r * (Math.max(1, headSize(p)) - 1) }), headBefore = p.head ?? head;
-      for (const b of state.bubbles) {
+      const head = place({ x: pose.joints.nose.x, y: pose.joints.nose.y + HEAD.up + HEAD.r * (Math.max(1, headSize(held)) - 1) }), headBefore = p.head ?? head;
+      if (!calm) for (const b of state.bubbles) {
         if (b.age < 0.3) continue; // still growing: nobody pops what they cannot see yet
         if ((['leftHand', 'rightHand'] as const).some((h) => distance(b, before[h], now[h]) < b.r + HAND)) pop(b);
-        else if (distance(b, headBefore, head) < b.r + HEAD.r * headSize(p)) pop(b);
+        else if (distance(b, headBefore, head) < b.r + HEAD.r * headSize(held)) pop(b);
         else if (pose.jumped && b.lane === lane) pop(b);
       }
       p.hands = now;
       p.head = head;
-      if (p.swell >= 1) {
-        p.swell = p.burst = 0;
-        p.touching = false;
+      if (held.done === 'again') {
         events.push({ type: 'boom', x: head.x, y: head.y, lane });
         for (const b of state.bubbles) if (b.lane === lane && b.age >= 0) pop(b);
+      }
+      if (calm) return;
+      if (held.done === 'strong' || held.done === 'droop') {
+        const up = held.done === 'strong';
+        events.push({ type: held.done, x: x0, lane });
+        for (let i = 0; i < MANY; i++) {
+          const u = (i / (MANY - 1)) * 2 - 1;
+          state.bubbles.push({ id: ++ids, lane, x: x0 + u * 1.5, y: up ? 0.7 - Math.abs(u) * 0.3 : shoulders(pose) + 1.5 - between(0, 0.3), r: between(0.16, 0.3), hue: rng(), age: 0, sway: between(0, 7), vy: up ? between(1.6, 2.4) : -between(0.9, 1.5) });
+        }
       }
       if (pose.jumped) events.push({ type: 'jump', x: x0 + (pose.joints.leftFoot.x + pose.joints.rightFoot.x) / 2, lane });
       if (fire && wand) {
@@ -112,14 +103,15 @@ export function createSim(lanes: number, seed: number) {
         p.nextBubble = state.time + between(0.5, 1.1);
         // beside and above the player's own shoulders: a hand or the head has to go there, somebody who stands still pops none
         const side = rng() < 0.5 ? -1 : 1, r = between(0.24, 0.42);
-        state.bubbles.push({ id: ++ids, lane, x: x0 + side * (HEAD.r + r + between(0.2, 0.75)), y: shoulders(pose) + between(-0.35, 0.45), r, hue: rng(), age: 0, sway: between(0, 7) });
+        state.bubbles.push({ id: ++ids, lane, x: x0 + side * (HEAD.r + r + between(0.2, 0.75)), y: shoulders(pose) + between(-0.35, 0.45), r, hue: rng(), age: 0, sway: between(0, 7), vy: 0.2 });
       }
     });
+    if (calm) { state.giant = Math.max(0, state.giant - TICK); return events; }
 
     for (const b of state.bubbles) {
       if (b.age < 0) continue;
       b.age += TICK;
-      b.y += 0.2 * TICK;
+      b.y += b.vy * TICK;
       b.x += Math.sin(state.time * 1.7 + b.sway) * 0.25 * TICK;
     }
     for (const s of state.stars) {
@@ -130,11 +122,11 @@ export function createSim(lanes: number, seed: number) {
       s.y += s.vy * TICK;
       for (const b of state.bubbles) if (b.age >= 0.3 && distance(b, from, s) < b.r + 0.2) pop(b);
     }
-    state.bubbles = state.bubbles.filter((b) => b.age >= 0 && players[b.lane].pose && b.y < shoulders(players[b.lane].pose!) + 1.65);
+    state.bubbles = state.bubbles.filter((b) => b.age >= 0 && players[b.lane].pose && b.y > 0.2 && b.y < shoulders(players[b.lane].pose!) + 1.65);
     state.stars = state.stars.filter((s) => s.age < 2.5 && s.y > 0);
 
     const here = players.filter((p) => p.pose?.seen);
-    const all = here.length > 0 && here.every((p) => p.pose!.handsUp && !p.touching);
+    const all = here.length > 0 && here.every((p) => armsUp(p.pose!));
     state.giant = Math.max(0, Math.min(1, state.giant + (all ? 1 : -0.6) * (TICK / GIANT_SECONDS)));
     if (state.giant >= 1) {
       state.giant = 0;
