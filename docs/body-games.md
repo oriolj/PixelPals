@@ -342,7 +342,9 @@ body alone. `shared/web/body/base/`; the playground is the example (`main.ts`). 
 - **Pictures, no words**: what can be done now is shown small up the left edge, and above each avatar what that player is asked for.
 - Pads and keys do it all too: Start or Escape, the stick along the cards, A, B.
 - Nobody in the picture for 4 s: the game waits, and goes on by itself.
-- Checked with scripted bodies. On the real camera only the hand on the nose has been seen to work so far (2026-12-30).
+- On the real camera (XPS, one adult sitting near it, 2026-12-30): crossed arms 3 of 3 (hands at 0.1 torsos under the shoulders, 0.1 to 0.2 past
+  the middle), three cards chosen, the hand on the nose and the arms up at the first try. The strongman's arms are recognised, but nobody
+  has finished them in a game yet; the scarecrow, standing players and children are untested.
 
 ## Roadmap: the shortest delay
 
