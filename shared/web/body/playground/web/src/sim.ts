@@ -1,6 +1,6 @@
 /**
  * The bubble playground's rules. No three.js, no camera: poses in, events out. Nothing can be lost.
- *   hands pop bubbles · a jump pops all of yours · a Wii Remote's A throws a star from the hand that holds it ·
+ *   hands and heads pop bubbles · a jump pops all of yours · a Wii Remote's A throws a star from the hand that holds it ·
  *   everybody with both hands up blows the giant bubble until it bursts
  */
 import type { Point, Pose } from '../../../puppet.ts';
@@ -11,13 +11,15 @@ export const TICK = 1 / 60;
 export const LANE = 4.2;
 export const TOP = 5.2;
 const HAND = 0.32;
+/** The head is drawn round a point above the nose. */
+const HEAD = { r: 0.48, up: 0.25 };
 const PER_PLAYER = 4;
 const GIANT_SECONDS = 2.5;
 
 export type Hand = 'leftHand' | 'rightHand';
 export interface Bubble { id: number; lane: number; x: number; y: number; r: number; hue: number; age: number; sway: number }
 export interface Star { id: number; lane: number; x: number; y: number; vx: number; vy: number; age: number }
-export interface Player { pose: Pose | null; hands: Record<Hand, Point> | null; wand: Hand | null; nextBubble: number }
+export interface Player { pose: Pose | null; hands: Record<Hand, Point> | null; head: Point | null; wand: Hand | null; nextBubble: number }
 export type Event =
   | { type: 'pop'; x: number; y: number; r: number; hue: number; lane: number }
   | { type: 'jump' | 'arrive'; x: number; lane: number }
@@ -43,7 +45,7 @@ export function createSim(lanes: number, seed: number) {
   let ids = 0;
   const state: State = {
     time: 0, giant: 0, bubbles: [], stars: [],
-    players: Array.from({ length: lanes }, () => ({ pose: null, hands: null, wand: null, nextBubble: 0 })),
+    players: Array.from({ length: lanes }, () => ({ pose: null, hands: null, head: null, wand: null, nextBubble: 0 })),
   };
 
   function step(inputs: readonly Input[]): Event[] {
@@ -56,15 +58,18 @@ export function createSim(lanes: number, seed: number) {
       if (pose && !p.pose) { events.push({ type: 'arrive', x: x0, lane }); p.nextBubble = state.time + 0.5; }
       p.pose = pose;
       p.wand = wand;
-      if (!pose?.seen) { p.hands = null; return; }
+      if (!pose?.seen) { p.hands = p.head = null; return; }
       const place = (at: Point): Point => ({ x: x0 + at.x, y: at.y });
       const now = { leftHand: place(pose.joints.leftHand), rightHand: place(pose.joints.rightHand) }, before = p.hands ?? now;
+      const head = place({ x: pose.joints.nose.x, y: pose.joints.nose.y + HEAD.up }), headBefore = p.head ?? head;
       for (const b of state.bubbles) {
         if (b.age < 0.3) continue; // still growing: nobody pops what they cannot see yet
         if ((['leftHand', 'rightHand'] as const).some((h) => distance(b, before[h], now[h]) < b.r + HAND)) pop(b);
+        else if (distance(b, headBefore, head) < b.r + HEAD.r) pop(b);
         else if (pose.jumped && b.lane === lane) pop(b);
       }
       p.hands = now;
+      p.head = head;
       if (pose.jumped) events.push({ type: 'jump', x: x0 + (pose.joints.leftFoot.x + pose.joints.rightFoot.x) / 2, lane });
       if (fire && wand) {
         const hand = now[wand], elbow = place(pose.joints[wand === 'leftHand' ? 'leftElbow' : 'rightElbow']);
@@ -76,9 +81,9 @@ export function createSim(lanes: number, seed: number) {
       }
       if (state.time >= p.nextBubble && state.bubbles.filter((b) => b.lane === lane && b.age >= 0).length < PER_PLAYER) {
         p.nextBubble = state.time + between(0.5, 1.1);
-        // beside and above the player's own shoulders: a hand has to go there, a hanging one does not pop them
-        const side = rng() < 0.5 ? -1 : 1;
-        state.bubbles.push({ id: ++ids, lane, x: x0 + side * between(0.6, 1.5), y: shoulders(pose) + between(-0.35, 0.45), r: between(0.24, 0.42), hue: rng(), age: 0, sway: between(0, 7) });
+        // beside and above the player's own shoulders: a hand or the head has to go there, somebody who stands still pops none
+        const side = rng() < 0.5 ? -1 : 1, r = between(0.24, 0.42);
+        state.bubbles.push({ id: ++ids, lane, x: x0 + side * (HEAD.r + r + between(0.2, 0.75)), y: shoulders(pose) + between(-0.35, 0.45), r, hue: rng(), age: 0, sway: between(0, 7) });
       }
     });
 

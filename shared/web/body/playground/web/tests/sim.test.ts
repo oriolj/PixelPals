@@ -65,3 +65,10 @@ it('a remote belongs to the hand that is up, in a lane without one', () => {
   expect(whoRaised([pose({}), pose({})], [false, false])).toBeNull(); // nobody's hand is up: whose?
   expect(whoRaised([pose({}), pose({})], [true, false])).toMatchObject({ lane: 1 }); // only one it can be
 });
+
+it('a head pops what it touches, and somebody who stands still pops nothing', () => {
+  const sim = createSim(1, 3), pose = new Puppet(0, 1).update(scriptedBody({}, 0, 1), 0)!, at = (x: number) => ({ ...pose, seen: true, joints: { ...pose.joints, nose: { x, y: pose.joints.nose.y } } });
+  const run = (seconds: number, x: (t: number) => number) => { let pops = 0; for (let t = 0; t < seconds; t += TICK) pops += sim.step([{ pose: at(x(t)), wand: null, fire: false }]).filter((e) => e.type === 'pop').length; return pops; };
+  expect(run(20, () => 0)).toBe(0);
+  expect(run(20, (t) => Math.sin(t * 2) * 1.1)).toBeGreaterThan(5);
+});

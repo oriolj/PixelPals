@@ -5,8 +5,8 @@ import { labOf } from './colour.ts';
 import { median } from './measure.ts';
 
 /** What nobody should get by mistake. It must be in more than half of ALL the answers: one that was not sure counts against it. */
-const PLAIN_UNLESS = { hat: 'none', glasses: false, beard: 'none', skirt: false } as const;
-const COLOURS = ['skin', 'hair', 'beardColor', 'neckColor', 'hatColor', 'top', 'bottom', 'shoes'] as const;
+const PLAIN_UNLESS = { hat: 'none', glasses: false, beard: 'none', skirt: false, over: 'none' } as const;
+const COLOURS = ['skin', 'hair', 'beardColor', 'neckColor', 'hatColor', 'overColor', 'top', 'bottom', 'shoes'] as const;
 
 const far = (a: string, b: string) => { const p = labOf(a), q = labOf(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
 /** The colour nearest to all the others: a median, so one frame with a hand before the face does not count. */
@@ -30,12 +30,12 @@ function average(all: Leaning[]): Leaning {
 export function settle(answers: readonly Answer[]): Partial<Look> {
   const given = <K extends keyof Look>(key: K, from = answers) => from.flatMap((a) => (a[key] === undefined ? [] : [a[key] as Look[K]]));
   const out: Record<string, unknown> = {};
+  const yes = (key: keyof Look, v: unknown) => (/beard|over/.test(key) && v !== 'none' ? 'yes' : v); // which beard, which jacket: that comes below
   for (const [key, plain] of Object.entries(PLAIN_UNLESS) as [keyof typeof PLAIN_UNLESS, unknown][]) {
-    // A beard is a beard, whatever its shape: that comes below.
-    const values = given(key).map((v) => (key === 'beard' && v !== 'none' ? 'beard' : v));
+    const values = given(key).map((v) => yes(key, v));
     if (!values.length) continue;
     const [value, times] = most(values);
-    if (value === plain || times * 2 > answers.length) out[key] = value;
+    if (value === plain || times * 2 > answers.length) out[key] = value === 'yes' ? most(given(key).filter((v) => v !== plain))[0] : value;
     else if (values.includes(plain as never)) out[key] = plain;
   }
   for (const key of ['hairStyle', 'frames', 'sleeves', 'trousers', 'child'] as const) {
@@ -45,12 +45,13 @@ export function settle(answers: readonly Answer[]): Partial<Look> {
   const leaning = answers.flatMap((a) => a.leaning ?? []);
   if (leaning.length) {
     const lean = average(leaning);
-    Object.assign(out, topOf(lean, out.sleeves as Look['sleeves']));
+    Object.assign(out, topOf(lean, out.sleeves as Look['sleeves'], out.over as Look['over']));
     if (out.beard && out.beard !== 'none') out.beard = shapeOf(lean.beard);
   }
+  const open = (a: Partial<Look>) => (a.over ?? 'none') !== 'none', alike = answers.filter((a) => open(a) === open(out));
   for (const key of COLOURS) {
-    // A hat's colour only from the answers with that hat.
-    const values = given(key, key === 'hatColor' ? answers.filter((a) => a.hat === out.hat) : answers);
+    // A hat's colour only from the answers with that hat, and a t-shirt's from those that saw the same jacket over it.
+    const values = given(key, key === 'hatColor' ? answers.filter((a) => a.hat === out.hat) : key === 'top' && alike.length ? alike : answers);
     if (values.length && !(key === 'hatColor' && (out.hat ?? 'none') === 'none')) out[key] = middle(values);
   }
   const builds = given('build');

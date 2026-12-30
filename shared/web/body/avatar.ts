@@ -320,8 +320,9 @@ export function createAvatar(look: Look, seat: string): Avatar {
   function dress(l: Look) {
     clear();
     const matt = soft('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), white = '#fbfbf7';
-    const wide = l.build, long = l.sleeves === 'long', sweater = l.topStyle === 'sweater', covered = l.trousers === 'long' && !l.skirt;
-    const cloth = new THREE.Color(l.top), skin = new THREE.Color(l.skin), cuff = new THREE.Color(seam(l.top, sweater ? 0.16 : 0.22)), legs = new THREE.Color(l.bottom), sock = new THREE.Color(white), mine = new THREE.Color(seat), wool = sweater ? WOOL : 0.88;
+    const over = l.over !== 'none', outside = over ? l.overColor : l.top; // the sleeves are the jacket's
+    const wide = l.build, long = over || l.sleeves === 'long', sweater = !over && l.topStyle === 'sweater', covered = l.trousers === 'long' && !l.skirt;
+    const cloth = new THREE.Color(outside), skin = new THREE.Color(l.skin), cuff = new THREE.Color(seam(outside, sweater ? 0.16 : 0.22)), legs = new THREE.Color(l.bottom), sock = new THREE.Color(white), mine = new THREE.Color(seat), wool = sweater ? WOOL : 0.88;
     /** A band that lies on the limb, with a round edge at both ends. */
     const band = (from: number, to: number, r: number, thick: number, color: THREE.Color, rough = 0.6): Sleeve => ({ cut: [[from, r - 0.01], [from, r + thick * 0.7], [lerp(from, to, 0.25), r + thick], [lerp(from, to, 0.75), r + thick], [to, r + thick * 0.7], [to, r - 0.01]], color, rough, smooth: 9 });
     const fat = 0.6 + wide * 0.4, arm = ARM.map(([t, r]) => [t, r * fat] as [number, number]), leg = LEG.map(([t, r]) => [t, r * (0.5 + wide * 0.5)] as [number, number]), thigh = 0.18 * (0.5 + wide * 0.5);
@@ -360,7 +361,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
     object.add(neck);
     if (l.neck !== 'none') drawNeckwear(l, matt);
     R = l.child ? 0.63 : 0.55;
-    lift = (l.child ? -0.01 : 0.055) + (l.neck !== 'none' ? 0.05 : /zip|shirt/.test(l.topStyle) ? 0.03 : 0);
+    lift = (l.child ? -0.01 : 0.055) + (l.neck !== 'none' ? 0.05 : l.over === 'jacket' || /zip|shirt/.test(l.topStyle) ? 0.03 : 0);
     drawHead(l);
     finish();
   }
@@ -383,7 +384,8 @@ export function createAvatar(look: Look, seat: string): Avatar {
 
   /** The trunk, from the hips (0) to the shoulders (1). The hem is wider than the hips, so nothing pokes out of it. */
   function drawTrunk(l: Look, matt: THREE.Material, wide: number, leg: number) {
-    const trunk = new THREE.Group(), cloth = paint(l.top), line = seam(l.top), trim = paint(line), hips = (0.225 + leg) / Math.min(1, wide), style = l.topStyle;
+    const trunk = new THREE.Group(), cloth = paint(l.top), line = seam(l.top), trim = paint(line), hips = (0.225 + leg) / Math.min(1, wide);
+    const over = l.over !== 'none', style = !over ? l.topStyle : l.topStyle === 'shirt' ? 'shirt' : 'tee'; // under a jacket only a neckline shows
     const cut: [number, number][] = [[0.02, -0.2], [hips * 0.9, -0.2], [hips, -0.17], [hips * 0.99, 0], [0.352, 0.3], [0.365, 0.6], ...SHOULDERS];
     const side = spline(cut).slice(9), deep = 0.74 * wide;
     mesh(lathe(cut), cloth, trunk, 0, 0, 0, wide, 1, deep);
@@ -415,6 +417,16 @@ export function createAvatar(look: Look, seat: string): Avatar {
       mesh(collar((_, turn) => points.map(([r, y]) => [r * (1 + 0.022 * Math.cos(turn * n)), y] as [number, number]), 0, (u) => mix(l.top, line, 0.5 + 0.5 * -Math.cos(u * 2 * Math.PI * n + Math.PI * n)), false, n * flat), paint('#ffffff'), trunk, ...at);
     const pale = lightness(l.top) > 0.6, metal = paint(pale ? '#7d8592' : '#c3c9d1', SHINY), teeth = paint(pale ? '#a4abb6' : mix(l.top, '#ffffff', 0.3)), low = l.skirt ? 0.03 : -0.17;
 
+    /** A thick roll that grows towards the back, and its bag. */
+    const hood = (cloth: THREE.Material, trim: THREE.Material, open = 0) => {
+      mesh(sheet(40, 14, (u, v) => {
+        const turn = lerp(open, 2 * Math.PI - open, u), back = 0.5 - 0.5 * Math.cos(turn), t = v * 2 * Math.PI, r = 0.165 + back * 0.05 + Math.cos(t) * (0.035 + back * 0.06);
+        return [Math.sin(turn) * r * 1.12, 1.08 - back * 0.015 + Math.sin(t) * (0.04 + back * 0.055), Math.cos(turn) * r - back * 0.05];
+      }), cloth, trunk);
+      mesh(ball(), cloth, trunk, 0, 0.95, -0.27, 0.225, 0.2, 0.1).rotation.x = 0.15;
+      mesh(ball(10), trim, trunk, 0, 1.13, -0.17, 0.13, 0.03, 0.09);
+    };
+
     if (style === 'sweater') {
       ribs([[hips * 0.98, -0.21], [hips * 1.035, -0.19], [hips * 1.05, -0.12], [hips * 1.035, -0.05], [hips * 0.97, -0.03]], 34, 4, 0, 0, 0, wide, 1, deep);
       if (l.neck === 'none') ribs([[0.17, 1.02], [0.205, 1.05], [0.2, 1.12], [0.17, 1.15], [0.135, 1.12]], 20, 4, 0, 0, 0.01, 1, 1, 1);
@@ -434,12 +446,7 @@ export function createAvatar(look: Look, seat: string): Avatar {
       on(new THREE.CapsuleGeometry(0.5, 1.6, 4, 10), metal, 0, 0.935, 0.032, 0.024, 0.034, 0.016);
       if (style === 'zip') for (const s of [-1, 1]) mesh(patch((u, v) => [s * (0.17 + v * 0.07) + (u - 0.5) * 0.03, 0.08 + v * 0.2], 0.012, 4, 10), trim, trunk);
     } else if (style === 'hoodie') {
-      mesh(sheet(40, 14, (u, v) => { // the hood: a thick roll that grows towards the back, and its bag
-        const turn = u * 2 * Math.PI, back = 0.5 - 0.5 * Math.cos(turn), t = v * 2 * Math.PI, r = 0.165 + back * 0.05 + Math.cos(t) * (0.035 + back * 0.06);
-        return [Math.sin(turn) * r * 1.12, 1.08 - back * 0.015 + Math.sin(t) * (0.04 + back * 0.055), Math.cos(turn) * r - back * 0.05];
-      }), cloth, trunk);
-      mesh(ball(), cloth, trunk, 0, 0.95, -0.27, 0.225, 0.2, 0.1).rotation.x = 0.15;
-      mesh(ball(10), trim, trunk, 0, 1.13, -0.17, 0.13, 0.03, 0.09);
+      hood(cloth, trim);
       const pocket = (grow: number) => (u: number, v: number): [number, number] => [(u - 0.5) * 2 * (lerp(0.225, 0.135, Math.max(0, v - 0.35) / 0.65) + grow), lerp(0.02 - grow, 0.3 + grow, v)];
       mesh(patch(pocket(0.016), 0.012, 12, 12), trim, trunk);
       mesh(patch(pocket(0), 0.03, 12, 12), cloth, trunk);
@@ -456,15 +463,45 @@ export function createAvatar(look: Look, seat: string): Avatar {
       // The collar stands up inside, folds over, and ends in two points.
       mesh(collar((near) => [[0.235 + near * 0.035, 1.05 - near * 0.1], [0.215 + near * 0.015, 1.09 - near * 0.04], [0.187, 1.16], [0.16, 1.178], [0.145, 1.14], [0.14, 1.05]], 0.2, (u, v) => (v < 0.09 || u < 0.03 || u > 0.97 ? line : cloth.color), true), paint('#ffffff'), trunk, 0, 0, 0.01);
     }
+    if (over) drawOver();
     if (l.neck === 'scarf') { // the end that hangs down
       const pale = lighter(l.neckColor, 0.4), own = new THREE.Color(l.neckColor);
       mesh(patch((u, v) => [-0.17 + 0.06 * v ** 3 + (u - 0.5) * 0.15, lerp(0.46, 1.06, v)], 0.05, 8, 24, (_, v) => ((v > 0.08 && v < 0.16) || (v > 0.24 && v < 0.32) ? pale : own), true), paint('#ffffff'), trunk);
       for (let i = 0; i < 5; i++) on(new THREE.CapsuleGeometry(0.012, 0.05, 3, 6), paint(pale), -0.17 + (i - 2) * 0.029, 0.445, 0.022, 1);
     }
 
+    /** The open jacket: a second skin round the trunk with thick round edges, further apart towards the hem. */
+    function drawOver() {
+      const own = paint(l.overColor, WOOL), dark = seam(l.overColor), edge = paint(dark), white = paint('#ffffff', WOOL), hem = l.skirt ? -0.1 : -0.235, top = 1.075, buff = l.neck !== 'none';
+      const gap = (y: number) => 0.33 + 0.3 * smoothstep(-y, -0.75, 0.25) + 0.16 * smoothstep(y, 0.86, 1.06);
+      const skin = (turn: number, y: number, up: number): [number, number, number] => {
+        const flat = Math.max(y, -0.17);
+        front(0, flat);
+        const r = spot.z / deep + 0.012 + up, slope = Math.max(0, out.y);
+        return [Math.sin(turn) * r * wide, y + slope * up, Math.cos(turn) * r * deep];
+      };
+      const thick = 0.05;
+      mesh(sheet(64, 34, (u, v) => {
+        const y = lerp(hem, top, v), turn = lerp(gap(y), 2 * Math.PI - gap(y), u), fold = 0.007 * Math.sin(turn * 9 + y * 3) * (1 - smoothstep(y, -0.1, 0.5));
+        return skin(turn, y, -0.02 + (thick + 0.02) * round(Math.min(u, 1 - u) * 24) * round(Math.min(v * 1.5, 1 - v) * 16) + fold);
+      }, (_, v) => (v < 0.075 ? dark : own.color)), white, trunk);
+      const teeth = paint(lightness(l.overColor) > 0.6 ? '#a4abb6' : mix(l.overColor, '#ffffff', 0.42), SHINY);
+      for (const s of [-1, 1]) {
+        const beside = (more: number, half: number, up: number) => sheet(4, 30, (u, v) => { const y = lerp(hem + 0.03, 1.03, v); return skin(s * (gap(y) + more) + (u - 0.5) * 2 * half, y, up + 0.012 * round(Math.min(u, 1 - u) * 4)); });
+        mesh(beside(0.012, 0.024, thick * 0.55), teeth, trunk); // the two halves of the zip
+        mesh(beside(0.085, 0.012, thick - 0.004), edge, trunk); // and its seam
+        mesh(sheet(4, 10, (u, v) => skin(s * (0.86 + v * 0.16) + (u - 0.5) * 0.07, 0.04 + v * 0.22, thick - 0.004 + 0.012 * round(Math.min(u, 1 - u) * 4) * round(Math.min(v, 1 - v) * 10))), edge, trunk); // a pocket
+      }
+      if (l.over === 'hoodie') hood(own, edge, 0.5);
+      else { // a collar that stands up and falls open, round a buff if there is one
+        const open = 0.66, away = buff ? 0.05 : 0.015, high = buff ? 1.215 : 1.225;
+        mesh(collar((near) => [[0.235, 1.0], [0.232 + away + near * 0.04, 1.08], [0.222 + away + near * 0.075, high - 0.02 - near * 0.03], [0.205 + away + near * 0.075, high + 0.008 - near * 0.03], [0.186 + away + near * 0.07, high - 0.02 - near * 0.03], [0.19 + away * 0.6, 1.04]], open, (u) => (u < 0.02 || u > 0.98 ? dark : own.color), true), white, trunk, 0, 0, 0.005);
+      }
+    }
+
     // The lane's animal on the chest: which one am I? Like a logo on one side when something runs down the middle.
-    const logo = /zip|shirt/.test(style) || l.neck === 'scarf', size = logo ? 0.27 : style === 'hoodie' ? 0.32 : 0.37, x = logo ? 0.185 * wide : 0, y = logo ? 0.68 : style === 'hoodie' ? 0.53 : 0.6;
-    sew((u, v) => { front(x + (u - 0.5) * size, y + (v - 0.5) * size); return a.copy(spot).addScaledVector(out, 0.016); });
+    const logo = over || /zip|shirt/.test(style) || l.neck === 'scarf', size = over ? 0.21 : logo ? 0.27 : style === 'hoodie' ? 0.32 : 0.37, x = over ? 0.262 * wide : logo ? 0.185 * wide : 0, y = logo ? 0.68 : style === 'hoodie' ? 0.53 : 0.6;
+    sew((u, v) => { front(x + (u - 0.5) * size, y + (v - 0.5) * size); return a.copy(spot).addScaledVector(out, over ? 0.07 : 0.016); });
     torso.add(bake(trunk, matt));
 
     if (l.skirt) {

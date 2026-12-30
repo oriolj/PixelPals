@@ -5,7 +5,7 @@
 import type { Word } from './words.ts';
 
 /** What the pixels say, beside the words. The last three are a colour's (CIE Lab). */
-export type Seen = 'onHead' | 'onEyes' | 'hairLow' | 'forearms' | 'shins' | 'lightness' | 'redness' | 'yellowness';
+export type Seen = 'onHead' | 'onEyes' | 'hairLow' | 'uneven' | 'forearms' | 'shins' | 'lightness' | 'redness' | 'yellowness';
 export type Rule = { bias: number } & Partial<Record<Word | Seen, number>>;
 
 export const RULES = {
@@ -15,6 +15,8 @@ export const RULES = {
   glasses: { bias: -1.87, glasses: 1.281, onEyes: 0.78 },
   beard: { bias: -0.66, beard: 0.906, man: 0.177 },
   skirt: { bias: -0.88, skirt: 0.809 },
+  /** Only where the pixels show two cloths (layers in measure.ts). Set by hand on 285 pictures, not fitted. */
+  open: { bias: 1.28, open: 1, uneven: -5 },
   child: { bias: -1.92, child: 0.827, childFace: 0.915 },
   longHair: { bias: -0.49, longHair: 0.898, hairLow: 2.836 },
   longSleeves: { bias: -1.96, sleeves: 0.768, forearms: 3.526 },

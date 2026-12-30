@@ -31,6 +31,8 @@ WORDS = {  # name: (which patch, like this, not like this)
     "child": ("whole", ["a photo of a child", "a photo of a little boy", "a photo of a little girl", "a toddler", "a five year old child"], ["a photo of an adult", "a photo of a man", "a photo of a woman", "a teenager", "a grown-up"]),
     "skirt": ("whole", ["a person wearing a skirt", "a person wearing a dress", "a girl in a dress", "a woman in a skirt"], ["a person wearing trousers", "a person wearing shorts", "a person wearing jeans", "a man in shorts"]),
     "wrapped": ("neck", ["a neck gaiter", "a neck warmer", "a bandana round the neck", "a snood"], ["a bare neck", "a throat", "a collar", "a t-shirt neckline"]),
+    "open": ("bust", ["an open jacket over a t-shirt", "a person wearing an unzipped jacket with a t-shirt under it", "an open hoodie over a t-shirt", "an unbuttoned coat over a shirt"],
+             ["a person in a t-shirt", "a person in a closed jacket zipped up to the neck", "a person in a sweater", "a person in a shirt and tie", "a t-shirt with a print on the chest"]),
     "sleeves": ("whole", ["a person wearing long sleeves", "a person in a jacket", "a person in a long-sleeved shirt"], ["a person wearing short sleeves", "a person in a t-shirt", "bare arms", "a sleeveless top"]),
     "trousers": ("whole", ["a person wearing long trousers", "a person wearing jeans", "legs covered by trousers"], ["a person wearing shorts", "bare legs", "bare knees"]),
 }

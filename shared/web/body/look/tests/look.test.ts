@@ -52,7 +52,9 @@ it('somebody close to the camera is looked at from the waist up, and their legs 
 });
 
 /** A drawn person: skin, brown hair, a red shirt with short sleeves, long navy trousers. */
-function draw(from: Square, bare: string): Patch {
+/** `down`: something else down the front, from this far to that far down the chest, and how wide. */
+type Down = { from: number; to: number; wide: number; hex: string; low?: number };
+function draw(from: Square, bare: string, down?: Down): Patch {
   const rgba = new Uint8ClampedArray(SIDE * SIDE * 4).fill(255), part = new Uint8Array(SIDE * SIDE);
   const at = (n: JointName) => { const p = spot(body, n, W, H); return { x: ((p.x - from.x) / from.size) * SIDE, y: ((p.y - from.y) / from.size) * SIDE }; };
   const u = ((headOf(body, W, H).unit) / from.size) * SIDE;
@@ -73,6 +75,10 @@ function draw(from: Square, bare: string): Patch {
     line(at(`${s}Elbow`), at(`${s}Hand`), 0.13 * u, PART.skin, bare);
   }
   line(middle('leftShoulder', 'rightShoulder'), middle('leftHip', 'rightHip'), 0.75 * u, PART.clothes, '#d9483b');
+  if (down) {
+    const a = middle('leftShoulder', 'rightShoulder'), b = middle('leftHip', 'rightHip'), spot = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    line(spot(down.from), spot(down.to), down.wide * u, PART.clothes, down.hex);
+  }
   const nose = at('nose');
   line({ x: nose.x, y: nose.y - 0.4 * u }, { x: nose.x, y: nose.y - 0.4 * u }, 0.5 * u, PART.hair, '#6f4a2c');
   line(nose, nose, 0.45 * u, PART.face, bare);
@@ -141,6 +147,12 @@ it('something round the neck: easily said under a zip, only when clear on a t-sh
 
 it('a helmet is no cap: it is left out', () => expect(decide(say({ otherHat: 8 }, { onHead: 0.9 }))).not.toHaveProperty('hat'));
 
+it('hair is not guessed when the top of the head is outside the picture', () => {
+  const cut = decide(say({ beard: 4, longHair: -4 }, { crown: false }));
+  expect(cut).not.toHaveProperty('hairStyle');
+  expect(cut.hair).toBe(cut.beardColor);
+});
+
 it('a child never gets a beard', () => expect(decide(say({ child: 5, childFace: 5, beard: 9 }))).toMatchObject({ child: true, beard: 'none' }));
 
 it('the words decide on dark or light skin more than the light on the face does', () => {
@@ -156,4 +168,19 @@ it('build stays mild', () => {
     expect(build).toBeGreaterThanOrEqual(0.85);
     expect(build).toBeLessThanOrEqual(1.25);
   }
+});
+
+it('a jacket worn open: its own cloth on the arms and both sides, the t-shirt down the middle', () => {
+  const wear = (down: Down | undefined, words: Partial<Record<Word, number>>) => decide(say({ sleeves: 5, ...words }, { forearms: 1, layers: measure(draw(wholeOf(body, W, H), '#e8b48c', down), draw(headOf(body, W, H), '#e8b48c'), NOTHING, body, W, H).layers }));
+  const front = { from: 0, to: 1, wide: 0.25, hex: '#dcc7a3' };
+  expect(wear(front, { open: 1 })).toMatchObject({ over: 'jacket', top: '#dcc7a3', overColor: '#d9483b', sleeves: 'long', topStyle: 'tee' });
+  expect(wear(front, { open: -3 })).toMatchObject({ over: 'none' }); // a tie
+  expect(wear({ ...front, from: 0.4, to: 0.5, wide: 0.18 }, { open: 1 })).toMatchObject({ over: 'none' }); // a print
+  expect(wear(undefined, { open: 3 })).toMatchObject({ over: 'none', top: '#d9483b' });
+});
+
+it('the t-shirt under a jacket has the colour that was seen under the jacket', () => {
+  const open = { over: 'jacket', top: '#dcc7a3', overColor: '#34457a' } as const, closed = { over: 'none', top: '#34457a' } as const;
+  expect(settle([open, open, closed])).toEqual(open);
+  expect(settle([closed, closed, open])).toMatchObject(closed);
 });

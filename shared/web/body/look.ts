@@ -19,6 +19,9 @@ export interface Look {
   top: string;
   /** `zip`: open or closed all the way down; `halfzip`: from a high collar to the chest; `shirt`: a collar and buttons. */
   topStyle: 'tee' | 'sweater' | 'halfzip' | 'zip' | 'hoodie' | 'shirt';
+  /** Worn open over the top, which then shows down the middle: with a collar that stands up, or with a hood. The sleeves are its own. */
+  over: 'none' | 'jacket' | 'hoodie';
+  overColor: string;
   /** A tube of cloth round the neck, or a scarf. */
   neck: 'none' | 'buff' | 'scarf';
   neckColor: string;
@@ -36,7 +39,7 @@ export interface Look {
 
 export const PLAIN: Look = {
   skin: '#e8b48c', hair: '#5a3a26', hairStyle: 'short', hat: 'none', hatColor: '#d9483b', glasses: false, frames: 'round',
-  beard: 'none', beardColor: '#5a3a26', top: '#3fa7ff', topStyle: 'tee', neck: 'none', neckColor: '#7d828a', sleeves: 'short', skirt: false, bottom: '#34406b', trousers: 'long', shoes: '#f2f2f2', build: 1, child: false,
+  beard: 'none', beardColor: '#5a3a26', top: '#3fa7ff', topStyle: 'tee', over: 'none', overColor: '#34457a', neck: 'none', neckColor: '#7d828a', sleeves: 'short', skirt: false, bottom: '#34406b', trousers: 'long', shoes: '#f2f2f2', build: 1, child: false,
 };
 
 /** Somebody to be while the camera has not looked yet, and for keyboard players, bots and tests. */
@@ -50,6 +53,7 @@ export function randomLook(rng: () => number): Look {
     glasses: rng() < 0.3, frames: pick('round', 'square'), beard: grownup ? pick('none', 'beard', 'goatee', 'moustache') : 'none',
     topStyle: pick('tee', 'tee', 'sweater', 'halfzip', 'zip', 'hoodie', 'shirt'), neck: pick('none', 'none', 'none', 'buff', 'scarf'), neckColor: pick('#d9483b', '#2f7fd1', '#f2b632', '#4a4a55'),
     top: pick('#ef6a5a', '#3f8fe0', '#f4c542', '#5bb97c', '#a06cd5', '#f5f1e8', '#f08fb4'), sleeves: pick('short', 'long'),
+    over: pick('none', 'none', 'none', 'none', 'jacket', 'hoodie'), overColor: pick('#34457a', '#4a4a55', '#d9483b', '#2f6b45', '#7d828a'),
     skirt: rng() < 0.2, bottom: pick('#34406b', '#4a4a55', '#8b6b4a', '#c95d7b', '#2f6f73'), trousers: pick('long', 'short'),
     shoes: pick('#f2f2f2', '#e0483e', '#33353f', '#2f9e8f'), build: 0.9 + rng() * 0.3, child: !grownup,
   };

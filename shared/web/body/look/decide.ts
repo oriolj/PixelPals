@@ -23,7 +23,9 @@ export type Answer = Partial<Look> & { leaning?: Leaning };
 /** A moustache alone is rare: only when it is clearer than both beards together. */
 export const shapeOf = ({ goatee, beard, moustache }: Record<Shape, number>): Shape => (moustache > goatee + beard ? 'moustache' : goatee > beard ? 'goatee' : 'beard');
 
-export function topOf({ tops, neck, wrapped }: Leaning, sleeves?: Look['sleeves']): Pick<Look, 'topStyle' | 'neck'> {
+/** `over`: is a jacket worn open? Then what CLIP says of the top is about the jacket. */
+export function topOf({ tops, neck, wrapped }: Leaning, sleeves?: Look['sleeves'], over: Look['over'] = 'none'): Pick<Look, 'topStyle' | 'neck'> & Partial<Look> {
+  if (over !== 'none') return { topStyle: 'tee', over: tops.hoodie > Math.max(0.4, tops.zip + tops.halfzip) ? 'hoodie' : 'jacket', neck: wrapped <= 0.85 ? 'none' : neck.scarf > neck.buff && neck.scarf > 0.5 && wrapped > 2.5 ? 'scarf' : 'buff' };
   // Two kinds of zip share what speaks for a zip, and a hoodie won by a hair from both: together first, then which of the two.
   const { halfzip, zip, ...others } = tops, [other, sure] = most(others), bare = sleeves === 'short'; // nobody plays in a fleece with bare arms
   const style = bare ? (others.shirt > others.tee ? 'shirt' : 'tee') : halfzip + zip > sure ? (halfzip > zip ? 'halfzip' : 'zip') : other;
@@ -65,22 +67,28 @@ export function decide(m: Measures): Answer {
   const { hairline } = m.kinds, bald = hairline.bald + hairline.sides;
   // Nearly everybody who is bald on top has some hair round the sides. Very sure only: between 0.8 and 0.94 were high foreheads and very short
   // hair, and calling those bald is unkind. A baby's thin hair looks bald to CLIP too.
-  if (!hat && !child && bald > 0.94) look.hairStyle = 'sides';
+  if (!m.crown) { /* it was cut off: anything we say about the hair is a guess */ }
+  else if (!hat && !child && bald > 0.94) look.hairStyle = 'sides';
   else {
     const long = says('longHair', 0.5, -0.5);
     if (long !== null) look.hairStyle = long ? 'long' : 'short';
   }
-  if (m.hair) look.hair = hairOf(m.hair, numbers);
+  if (m.hair && m.crown) look.hair = hairOf(m.hair, numbers);
+  else if (!m.crown && look.beardColor) look.hair = look.beardColor;
   // Short hair round a bald head is seldom enough to measure, and then it is the ceiling or the lamp.
   if (look.hairStyle === 'sides') { if (look.beardColor) look.hair = look.beardColor; else delete look.hair; }
   if (m.skin) look.skin = skinOf(m.skin, numbers);
 
-  if (m.top) look.top = m.top.hex;
   if (m.neck) look.neckColor = m.neck.hex;
   const sleeves = says('longSleeves', 0.3, -0.3);
   if (sleeves !== null) look.sleeves = sleeves ? 'long' : 'short';
+  // Two cloths of one paint are left closed: nobody would see the difference. Short sleeves mean a print or a tie.
+  const two = m.layers, open = !!two && two.apart > 17 && two.rows > 0.55 && two.inner.hex !== two.outer.hex && sleeves !== false && sum(RULES.open, { ...numbers, uneven: two.uneven }) > 0;
+  if (two) look.over = open ? 'jacket' : 'none';
+  if (open) Object.assign(look, { top: two.inner.hex, overColor: two.outer.hex, sleeves: 'long' });
+  else if (m.top) look.top = m.top.hex;
   look.leaning = { tops: m.kinds.topStyle, beard: m.kinds.beardShape, neck: m.kinds.neck, wrapped: m.words.wrapped };
-  Object.assign(look, topOf(look.leaning, look.sleeves));
+  Object.assign(look, topOf(look.leaning, look.sleeves, look.over));
 
   const skirt = m.legs ? says('skirt', 1, 0) : null;
   if (skirt !== null) look.skirt = skirt;
