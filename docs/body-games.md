@@ -37,17 +37,59 @@ Turned down:
 
 ## Measured
 
-2026-12-30, camera at 30 pictures/s. *Delay* = from the camera's timestamp to the skeleton being ready: the
-exposure before it and the screen after it are not in it.
+Reference numbers, 2026-12-30. Camera: 1280x720 at 30 pictures/s, so 30 skeletons/s is the ceiling. Add new
+machines and cameras as new rows, with the date; do not overwrite old ones.
 
-| Computer | Lanes | Skeletons/s | Delay, median | Delay, worst 5% |
-|---|---|---|---|---|
-| Radeon 780M (test clip of adults) | 1 / 2 / 3 | 30 / 30 / 30 | 25 / 32 / 40 ms | 30 / 48 / 53 ms |
-| Intel Wildcat Lake laptop (its webcam) | 1 / 2 / 3 | 30 / 26 / 22 | 36 / 40 / 62 ms | 44 / 51 / 77 ms |
-| the same laptop, full screen with the picture | 2 | 23 | 46 ms | 78 ms |
+- **Skeletons/s**: how often every lane gets a new skeleton.
+- **Delay**: from the camera's timestamp to the skeleton being ready. The exposure before it and the screen after it
+  are NOT in it, so what a player feels is longer. *Worst* = 95th percentile.
+- **Work**: time the trackers need for one picture, all lanes together. Above 33 ms a 30/s camera outruns them.
 
-Same clip, three people side by side: `numPoses: 3` found one person in every one of 50 frames; a tracker per
-lane found all three in every one of 50.
+### By number of lanes
+
+| Computer | Lanes | Skeletons/s | Delay, median | Delay, worst | Work |
+|---|---|---|---|---|---|
+| Laptop, Intel Wildcat Lake, its own webcam | 1 | 30 | 36 ms | 44 ms | 19 ms |
+| | 2 | 26 | 40 ms | 51 ms | 25 ms |
+| | 3 | 22 | 62 ms | 77 ms | 36 ms |
+| The same, full screen with the picture drawn | 2 | 23 | 46 ms | 78 ms | 33 ms |
+| Mini PC, Radeon 780M, test clip as the camera | 1 | 30 | 18 ms | 27 ms | 10 ms |
+| | 2 | 30 | 24 ms | 31 ms | 16 ms |
+| | 3 | 30 | 33 ms | 40 ms | 25 ms |
+
+All but the full-screen row ran without a window. One run each of a few seconds; the mini PC's medians were up to
+9 ms higher in another run, so do not read much into small differences. 4 lanes: never measured. No game was
+drawing at the same time: expect less with one.
+
+What it means for a game: two lanes suit both machines; three are comfortable on the Radeon and usable, but slower, on
+the laptop.
+
+### By pose model
+
+Radeon 780M, a 1280x720 picture of three adults side by side, 40 timed pictures each.
+
+| Tracker | People found | Median | Worst |
+|---|---|---|---|
+| MediaPipe `lite`, one per lane (**in use**) | 3 of 3 | 22 ms | 26 ms |
+| MediaPipe `full`, one per lane | 3 of 3 | 30 ms | 44 ms |
+| MediaPipe `full`, one with `numPoses: 3` | 1 of 3 | 14 ms | 16 ms |
+| RTMO-t (onnxruntime-web, WebGPU) | 3 of 3, and somebody half hidden behind | 57 ms | 83 ms |
+| RTMO-s (16-bit, the same way) | 3 of 3, and the same | 84 ms | 122 ms |
+
+### By what happens to a picture that arrives while the trackers are busy
+
+On the laptop. It is the choice that moved the numbers most.
+
+| Rule | 2 lanes | 3 lanes |
+|---|---|---|
+| drop it | 17/s, 54 ms | 15/s, 59 ms |
+| always keep the newest | 26/s, 36 ms | 28/s, 99 ms |
+| keep it if it waited under 12 ms (**in use**) | 26/s, 40 ms | 22/s, 62 ms |
+
+### Measuring again
+
+`make mirror`, choose the lanes with 1-4, press R, wait 10 seconds and read the top line; the bottom line has "seen" and
+the longest gap per lane. For tools, `__mirror.report()` in the page's console returns the same numbers.
 
 **Not known yet**: how well it follows real 5-year-olds, jumping, crouching or turning round; loose clothes;
 evening light; how a Three.js game and the trackers share a GPU; a real Wii Remote.
@@ -110,9 +152,8 @@ low as it goes, and to predict where the body is heading, as the Oculus / Quest 
 - MediaPipe's module loader works once per URL: a second tracker fails with "ModuleFactory not set". Each
   tracker loads it with its own `?n`. A module worker needs the `vision_wasm_module_internal` files.
 - The first picture through a new tracker takes 1-2 s (shaders). `worker.ts` spends it on a blank picture.
-- Sending only frames that arrive while the trackers are idle halves the rate as soon as the work comes near the
-  camera's 33 ms (17/s with two lanes on the laptop). Always keeping the newest frame gave 28/s with three lanes but
-  99 ms of delay. Keeping it only while fresh (12 ms) gave 22/s and 62 ms.
+- Sending only pictures that arrive while the trackers are idle halves the rate as soon as the work comes near the
+  camera's 33 ms; [the table above](#by-what-happens-to-a-picture-that-arrives-while-the-trackers-are-busy) has the numbers.
 - **Dim light can lower the camera's frame rate**: the `exposure_dynamic_framerate` control. Watch "camera" in the
   mirror; `v4l2-ctl -c exposure_dynamic_framerate=0` keeps the rate, with a darker picture.
 - Camera modes: MJPEG gives 30 or 60 pictures/s, raw YUYV at 720p often only 10. `v4l2-ctl --list-formats-ext`.
