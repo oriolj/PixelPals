@@ -76,6 +76,8 @@ need both of them. No separate scores, no competition for the same thing. No gam
   2026-12-23, first game [Giant Snowball](games/giant-snowball/CLAUDE.md)). A web game
   has a pure simulation, a view and a typed contract between them, runs offline, and
   plays on the TV through `shared/web/host/play.mjs`. The Godot rules below are for Godot games.
+  The `threejs-*` skills in [.claude/skills](.claude/skills/THREEJS-SKILLS.md) (third party, MIT) know the current three.js API;
+  where they differ, our rules win: offline and no CDN, art and sound from our code, no React Three Fiber.
 - **Body-tracked games** (camera, Wii Remotes): read [docs/body-games.md](docs/body-games.md) first, and write
   everything learned back into it in the same turn (Oriol, 2026-12-30). Never commit a picture or a
   recording from the camera.
