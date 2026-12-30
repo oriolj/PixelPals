@@ -56,6 +56,21 @@ Oriol, 2026-12-23. The formula is in [../CLAUDE.md](../CLAUDE.md#tags).
 | 21 | **[Block Giant](../games/block-giant/PLAN.md)** | the crane, then the giant's arms | build half of the giant each, then move one leg each | blocks, original characters, Three.js | first version |
 | 22 | **[Mecha Rex](../games/mecha-rex/PLAN.md)** | the mecha-dinosaur: walk, stomp, charge | one the missiles, one the laser | blocks, original mecha and city, Three.js | first version |
 
+## Third batch: body-tracked games (Kinect style)
+
+Status: **requested, stack proposed, nothing built** (Oriol, 2026-12-30). The players' bodies are the
+controller, seen by a camera under or over the TV.
+
+Proposed stack, waiting for Oriol's yes: a normal webcam, MediaPipe Pose (`lite`) in the same Chromium
+that runs the Three.js games, one tracker per player on that player's third of the picture, and the
+existing `shared/web` runtime. No Kinect, no Python process. Measurements:
+the video-games skill's field notes, 2026-12-30.
+
+- **Depends on**: a webcam on the TV PC, and about 2.5 m between it and the players.
+- **First step**: a mirror page (camera, three lanes, skeletons, delay), tried with the real children.
+  The bench used photos of adults, so tracking of a 2- or 5-year-old is unknown.
+- **Open**: which crew comes first, and the camera.
+
 ## Target platforms
 
 Oriol, 2026-12-23: for later, not only the TV PC. Nothing here is built or tested.
