@@ -25,6 +25,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { findBrowser, NO_BROWSER } from './find-browser.mjs';
+import { modelFile } from './models.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const STAMP = '.built'; // its mtime = when the build STARTED, so an edit during a build is not lost
@@ -155,7 +156,7 @@ export async function serve(dir, onQuit, onAlive = () => {}, port = 0) {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(405);
     if (pathname === '/__wiimotes') return req.headers['sec-fetch-site'] === 'same-origin' ? streamWiimotes(res) : end(403);
-    const file = await resolveFile(dir, pathname);
+    const file = pathname.startsWith('/__models/') ? await modelFile(pathname) : await resolveFile(dir, pathname);
     if (!file) return end(404);
     res.writeHead(200, {
       'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',

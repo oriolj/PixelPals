@@ -26,7 +26,8 @@ it('serves only the build folder, and quits only for its own page', async () => 
   const { server, origin } = await serve(path.join(dir, 'dist'), () => { quits++; });
   try {
     expect(await (await fetch(`${origin}/?demo=1`)).text()).toBe('hi');
-    for (const url of ['/../secret', '/%2e%2e/secret', '/..%2fsecret', '/link', '/.built', '/nope', '/%ff', '//x/../secret']) {
+    for (const url of ['/../secret', '/%2e%2e/secret', '/..%2fsecret', '/link', '/.built', '/nope', '/%ff', '//x/../secret',
+      '/__models/nope.tflite', '/__models/../secret', '/__models/%2e%2e%2fsecret.tflite', '/__models/pose_landmarker_lite.task']) {
       expect(await ask(origin, url), url).toBe(404);
     }
     expect(await ask(origin, '/', { headers: { host: 'evil.example' } })).toBe(403);

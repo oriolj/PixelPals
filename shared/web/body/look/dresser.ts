@@ -1,0 +1,80 @@
+/**
+ * Dresses every player: looks at whoever comes into a lane a few times, and says what their avatar should wear. When they
+ * have gone the look is forgotten, and the next one in that lane is looked at again.
+ *
+ *   const dresser = new Dresser((lane, look) => view.setLook(lane, look ?? plain));   null: somebody new
+ *   dresser.update(now, tracker.bodies, tracker.video)      every tick, seconds
+ */
+import type { Body } from '../contract.ts';
+import { PLAIN, type Look } from '../look.ts';
+import { LookFinder, settle } from './find.ts';
+
+const STILL = 0.8;       // seconds in the lane before the first look: they are still walking in
+const FIRST = 2;         // answers before the avatar changes the first time: one alone may have caught a bad moment
+const ENOUGH = 5;        // and for the last time: clothes that keep changing are worse than a detail that is wrong
+const GONE = 3;          // seconds away until somebody is forgotten
+const IDLE = 15;         // seconds with nobody to look at until the models' memory is given back
+const RETRY = 0.4;       // seconds after a moment that was no good
+
+interface Seat { since: number; seen: number; tried: number; answers: Partial<Look>[]; visit: number }
+type Finder = Pick<LookFinder, 'find' | 'close'>;
+
+export class Dresser {
+  private seats: Seat[] = [];
+  private busy = false;
+  private next = 0;
+  private used = -Infinity;
+  private open = false;
+  private broken = false;
+  private readonly wear: (lane: number, look: Look | null) => void;
+  private readonly finder: Finder;
+
+  constructor(wear: (lane: number, look: Look | null) => void, finder: Finder = new LookFinder()) {
+    this.wear = wear;
+    this.finder = finder;
+  }
+
+  /** Look at everybody again: somebody put a hat on. */
+  again(): void { for (const s of this.seats) { s.answers = []; s.visit++; } }
+
+  update(now: number, bodies: readonly (Body | null)[], video: HTMLVideoElement): void {
+    if (this.seats.length !== bodies.length) this.seats = bodies.map(() => ({ since: 0, seen: -Infinity, tried: -Infinity, answers: [], visit: Math.random() }));
+    bodies.forEach((body, lane) => {
+      const s = this.seats[lane];
+      if (!body) return;
+      if (now - s.seen > GONE && s.seen > -Infinity) this.wear(lane, null);
+      if (now - s.seen > GONE) Object.assign(s, { since: now, answers: [], visit: s.visit + 1 });
+      s.seen = now;
+    });
+    if (this.busy || this.broken || now < this.next) return;
+    // One at a time, in turns: somebody who stands badly must not keep the others waiting.
+    const lane = bodies.map((b, i) => i).filter((i) => bodies[i] && now - this.seats[i].since >= STILL && this.seats[i].answers.length < ENOUGH)
+      .sort((a, b) => this.seats[a].tried - this.seats[b].tried)[0];
+    if (lane === undefined) {
+      if (this.open && now - this.used > IDLE) { this.finder.close(); this.open = false; }
+      return;
+    }
+    const seat = this.seats[lane], { visit } = seat;
+    this.busy = this.open = true;
+    seat.tried = now;
+    this.used = now;
+    this.finder.find(video, bodies[lane]!, lane, bodies.length).then((seen) => {
+      this.busy = false;
+      if (!seen) { this.next = now + RETRY; return; }
+      if (this.seats[lane] !== seat || seat.visit !== visit) return; // that was somebody else
+      seat.answers.push(seen);
+      if (seat.answers.length === FIRST || seat.answers.length === ENOUGH) this.wear(lane, dress(seat.answers));
+    }, (e: Error) => {
+      this.busy = false;
+      this.broken = true; // no models: everybody keeps what they wear
+      console.warn(`dresser: ${e.message}`);
+    });
+  }
+}
+
+/** All answers together over a plain person: what nobody was sure of stays plain. */
+export function dress(answers: Partial<Look>[]): Look {
+  const look = { ...PLAIN, ...settle(answers) };
+  if (look.child) look.beard = 'none';
+  return look;
+}

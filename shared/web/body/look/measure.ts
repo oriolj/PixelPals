@@ -1,0 +1,129 @@
+/**
+ * From two patches (whole body, head) and what CLIP made of them to a handful of numbers about a player. Pure: no camera, no
+ * models. What the numbers mean for the avatar is decided in decide.ts.
+ */
+import { SURE, type Body, type JointName } from '../contract.ts';
+import { CLOTHES, lab, nearest, type Lab, type Paint } from './colour.ts';
+import { LINEAR } from './light.ts';
+import { headOf, spot, wholeOf, type Spot, type Square } from './crops.ts';
+import { WORDS, type Word } from './words.ts';
+
+/** What a pixel is, in the model's own numbers. */
+export const PART = { background: 0, hair: 1, skin: 2, face: 3, clothes: 4, worn: 5 } as const;
+export const SIDE = 256;
+/** A square of the picture, SIDE x SIDE: its colours (rgba, the light already corrected) and the part each pixel belongs to. */
+export interface Patch { rgba: Uint8ClampedArray; part: Uint8Array }
+/** A paint, and the share of the pixels that voted for it. */
+export interface Vote { hex: string; share: number }
+
+export interface Measures {
+  /** How much more the picture is like the word than like its opposite. */
+  words: Record<Word, number>;
+  /** Something worn on the head, among all that is above the eyes. */ onHead: number;
+  /** Something worn over the eyes. */ onEyes: number;
+  /** Hair lower than the mouth, in squares of the head's unit. */ hairLow: number;
+  /** How much of the forearms / shins is clothes and not skin. null: not seen. */ forearms: number | null; shins: number | null;
+  /** How wide the trunk is, in shoulder-to-hip lengths. */ trunk: number | null;
+  skin: Lab | null; hair: Lab | null; hat: Vote | null; top: Vote | null; bottom: Vote | null; shoes: Vote | null;
+}
+
+const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+
+/** One patch with its place in the picture. */
+class Area {
+  readonly patch: Patch;
+  private readonly from: Square;
+  constructor(patch: Patch, from: Square) { this.patch = patch; this.from = from; }
+
+  to(p: Spot): Spot { return { x: ((p.x - this.from.x) / this.from.size) * SIDE, y: ((p.y - this.from.y) / this.from.size) * SIDE }; }
+  /** Pixels of a box around (x, y), all in patch pixels. */
+  box(left: number, top: number, right: number, low: number): number[] {
+    const out: number[] = [];
+    for (let y = Math.max(0, Math.ceil(top)); y <= Math.min(SIDE - 1, low); y++) for (let x = Math.max(0, Math.ceil(left)); x <= Math.min(SIDE - 1, right); x++) out.push(y * SIDE + x);
+    return out;
+  }
+  /** Pixels closer than `wide` to the line from a to b. */
+  along(a: Spot, b: Spot, wide: number): number[] {
+    const long = Math.max(1e-6, (b.x - a.x) ** 2 + (b.y - a.y) ** 2);
+    return this.box(Math.min(a.x, b.x) - wide, Math.min(a.y, b.y) - wide, Math.max(a.x, b.x) + wide, Math.max(a.y, b.y) + wide).filter((i) => {
+      const x = i % SIDE, y = (i - x) / SIDE, t = clamp(((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / long, 0, 1);
+      return (a.x + t * (b.x - a.x) - x) ** 2 + (a.y + t * (b.y - a.y) - y) ** 2 <= wide * wide;
+    });
+  }
+  only(pixels: readonly number[], ...parts: number[]): number[] { return pixels.filter((i) => parts.includes(this.patch.part[i])); }
+  lab(i: number): Lab {
+    const { rgba } = this.patch;
+    return lab(LINEAR[rgba[i * 4]], LINEAR[rgba[i * 4 + 1]], LINEAR[rgba[i * 4 + 2]]);
+  }
+  /** Every pixel votes for its nearest paint: stripes, folds and prints do not mix into a mud that nobody wears. */
+  vote(pixels: readonly number[], from: readonly Paint[], least: number): Vote | null {
+    if (pixels.length < least) return null;
+    const votes = new Map<string, number>();
+    for (const i of pixels) { const { hex } = nearest(this.lab(i), from, 0.7); votes.set(hex, (votes.get(hex) ?? 0) + 1); }
+    const [hex, most] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a));
+    return { hex, share: most / pixels.length };
+  }
+  /** One colour for something that has one, like skin: the middle of its pixels, without the shadows. */
+  middle(pixels: readonly number[], least: number): Lab | null {
+    if (pixels.length < least) return null;
+    const lit = pixels.map((i) => this.lab(i)).sort((a, b) => a[0] - b[0]).slice(Math.floor(pixels.length * 0.4), Math.ceil(pixels.length * 0.9));
+    return [0, 1, 2].map((c) => median(lit.map((l) => l[c]))) as unknown as Lab;
+  }
+}
+export function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b), half = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+}
+const mix = (a: Spot, b: Spot, t: number): Spot => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+
+export function measure(whole: Patch, head: Patch, wholeWords: Float32Array, headWords: Float32Array, body: Body, width: number, height: number): Measures {
+  const H = new Area(head, headOf(body, width, height)), W = new Area(whole, wholeOf(body, width, height));
+  const at = (n: JointName) => W.to(spot(body, n, width, height)), sure = (...n: JointName[]) => n.every((j) => body[j].sure >= SURE);
+
+  const words = {} as Record<Word, number>;
+  for (const [word, { of, like }] of Object.entries(WORDS)) {
+    const seen = of === 'head' ? headWords : wholeWords;
+    words[word as Word] = like.reduce((s, v, i) => s + v * seen[i], 0) * 100;
+  }
+
+  // The head, in its own unit: nose to shoulders.
+  const nose = H.to(spot(body, 'nose', width, height)), u = SIDE / 2.5;
+  const above = H.box(nose.x - 0.55 * u, 0, nose.x + 0.55 * u, nose.y - 0.4 * u), eyes = H.box(nose.x - 0.4 * u, nose.y - 0.42 * u, nose.x + 0.4 * u, nose.y);
+  const share = (part: number, pixels: number[]) => { const on = H.only(pixels, PART.hair, PART.face, PART.worn).length; return on ? H.only(pixels, part).length / on : 0; };
+  const near = H.box(nose.x - 0.9 * u, 0, nose.x + 0.9 * u, SIDE - 1), hair = H.only(near, PART.hair);
+  const face = H.only(H.box(nose.x - 0.45 * u, nose.y - 0.5 * u, nose.x + 0.45 * u, nose.y + 0.4 * u), PART.face);
+
+  // Arms and legs: along the bone, away from the joints.
+  const cover = (pairs: [JointName, JointName][], from: number, to: number) => {
+    const seen = pairs.filter((p) => sure(...p)).flatMap(([a, b]) => W.only(W.along(mix(at(a), at(b), from), mix(at(a), at(b), to), 2.5), PART.skin, PART.clothes));
+    return seen.length < 12 ? null : W.only(seen, PART.clothes).length / seen.length;
+  };
+  const neck = mix(at('leftShoulder'), at('rightShoulder'), 0.5), hips = mix(at('leftHip'), at('rightHip'), 0.5), torso = Math.max(1, apart(neck, hips));
+  const across = Math.max(apart(at('leftShoulder'), at('rightShoulder')), 0.4 * torso);
+  const thigh = (side: 'left' | 'right') => sure(`${side}Hip`, `${side}Knee`) ? W.along(mix(at(`${side}Hip`), at(`${side}Knee`), 0.2), mix(at(`${side}Hip`), at(`${side}Knee`), 0.75), 0.16 * across) : [];
+  const foot = (side: 'left' | 'right') => {
+    if (!sure(`${side}Foot`, `${side}Knee`)) return [];
+    const ankle = at(`${side}Foot`), down = mix(at(`${side}Knee`), ankle, 1.22);
+    return W.along(mix(ankle, down, 0.4), down, 0.13 * torso);
+  };
+  const runs: number[] = [];
+  for (let t = 0.35; t < 0.85; t += 0.05) {
+    const { x, y } = mix(neck, hips, t), row = Math.round(y) * SIDE, on = (c: number) => c >= 0 && c < SIDE && whole.part[row + c] === PART.clothes;
+    if (y < 0 || y >= SIDE || !on(Math.round(x))) continue;
+    let left = Math.round(x), right = left;
+    while (on(left - 1)) left--;
+    while (on(right + 1)) right++;
+    runs.push((right - left + 1) / torso);
+  }
+
+  return {
+    words, onHead: share(PART.worn, above), onEyes: share(PART.worn, eyes),
+    hairLow: hair.filter((i) => i > (nose.y + 0.15 * u) * SIDE).length / (u * u),
+    forearms: cover([['leftElbow', 'leftHand'], ['rightElbow', 'rightHand']], 0.15, 0.6), shins: cover([['leftKnee', 'leftFoot'], ['rightKnee', 'rightFoot']], 0.15, 0.6),
+    trunk: runs.length < 5 ? null : median(runs),
+    skin: H.middle(face, 150), hair: H.middle(hair, 150), hat: H.vote(H.only(above, PART.worn), CLOTHES, 200),
+    top: W.vote(W.only(W.along(mix(neck, hips, 0.15), mix(neck, hips, 0.8), 0.36 * across), PART.clothes), CLOTHES, 80),
+    bottom: W.vote(W.only([...thigh('left'), ...thigh('right')], PART.clothes), CLOTHES, 60), shoes: W.vote(W.only([...foot('left'), ...foot('right')], PART.worn, PART.clothes), CLOTHES, 20),
+  };
+}

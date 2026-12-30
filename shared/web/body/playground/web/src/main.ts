@@ -3,10 +3,12 @@
  * measure it (camera, trackers and a three.js scene on one GPU, Wii Remotes, jumps). Not a finished game.
  * What there is to do: sim.ts. Without a camera, or beside it, the keyboard and pads move puppets too:
  * the stick moves the hands, A hops, and up holds both hands high.
- * Keys: 1-4 lanes, N numbers, C camera window, Ctrl+Q (or Back+Start) leave. Demo screen: play.
+ * Everybody's avatar is dressed like them, from the camera (look/dresser.ts).
+ * Keys: 1-4 lanes, N numbers, C camera window, L look at everybody again, Ctrl+Q (or Back+Start) leave. Demo screen: play.
  */
-import { randomLook, type Look } from '@shared/body/look.ts';
-import { drawPicture } from '@shared/body/picture.ts';
+import { Dresser } from '@shared/body/look/dresser.ts';
+import { PLAIN, randomLook, type Look } from '@shared/body/look.ts';
+import { drawPicture, LANE_COLORS } from '@shared/body/picture.ts';
 import { Puppet, type Pose } from '@shared/body/puppet.ts';
 import { scriptedBody, type Puppeteer } from '@shared/body/scripted.ts';
 import { Stats } from '@shared/body/stats.ts';
@@ -31,11 +33,12 @@ let showCamera = !query.has('nocamera');
 // Our own keys first: the loose-key player would take them for a press.
 addEventListener('keydown', (e) => {
   const digit = /^Digit([1-4])$/.exec(e.code);
-  if (e.ctrlKey || (!digit && e.code !== 'KeyN' && e.code !== 'KeyC')) return;
+  if (e.ctrlKey || (!digit && !['KeyN', 'KeyC', 'KeyL'].includes(e.code))) return;
   e.stopImmediatePropagation();
   if (e.repeat) return;
   if (digit) setLanes(Number(digit[1]));
   else if (e.code === 'KeyN') showNumbers = !showNumbers;
+  else if (e.code === 'KeyL') dresser?.again();
   else { showCamera = !showCamera; drawCamera(); }
 }, { capture: true });
 
@@ -44,6 +47,12 @@ const audio = createAudio();
 const view = createView(document.querySelector<HTMLCanvasElement>('#game')!);
 const live = options.demo === null; // demos and captures need no camera
 const tracker = live ? new BodyTracker(lanes, query.get('delegate') === 'CPU' ? 'CPU' : 'GPU') : null;
+/** What a player wears until the camera has looked. */
+const plain = (lane: number): Look => ({ ...PLAIN, top: LANE_COLORS[lane] });
+const dresser = live && !query.has('nolook') ? new Dresser((lane, look) => {
+  view.setLook(lane, look ?? plain(lane));
+  if (look) audio.linked();
+}) : null;
 const wii = live ? new Wiimotes(players) : null;
 
 let sim = createSim(lanes, options.seed ?? 1), puppets: Puppet[] = [], stats = new Stats(lanes);
@@ -65,7 +74,7 @@ function setLanes(n: number): void {
   held.clear();
   players.reset();
   if (tracker && tracker.lanes !== lanes) tracker.setLanes(lanes);
-  const looks: Look[] = [];
+  const looks: Look[] = live ? puppets.map((_, lane) => plain(lane)) : [];
   while (looks.length < lanes) { // nobody like the neighbour
     const look = randomLook(rng);
     if (!looks.some((l) => l.top === look.top || l.skin === look.skin)) looks.push(look);
@@ -122,9 +131,10 @@ run<Event>({
     for (const device of players.unseatedJustPressed('any')) {
       if (device.startsWith('wii:')) continue; // it belongs to a hand, not to a seat
       const seat = players.seats.findIndex((s, i) => s === '' && i < lanes && !tracker?.bodies[i]);
-      if (seat >= 0) players.joinSeat(device, seat);
+      if (seat >= 0) { players.joinSeat(device, seat); view.setLook(seat, randomLook(rng)); }
     }
     clock += dt;
+    if (tracker) dresser?.update(performance.now() / 1000, tracker.bodies, tracker.video);
   },
   running: () => true,
   tick() {
@@ -152,7 +162,7 @@ run<Event>({
     bot = true;
     setLanes(lanes);
   },
-}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), trouble, remotes: [...held], strain: view.strain }), tracker } });
+}, { players, view, audio, tick: TICK, debug: { get state() { return sim.state; }, report: () => ({ ...stats.report(), trouble, remotes: [...held], strain: view.strain, looks: view.looks }), tracker } });
 
 /**
  * The runtime lowers the picture's quality when the GAME is slow. On a shared GPU the game stays at 60 and the
@@ -171,5 +181,5 @@ function line(): string {
   if (performance.now() - at < 500) return shown;
   at = performance.now();
   const r = stats.report(), n = Math.round, { fps, quality } = (window as unknown as { __game?: { stats: { fps: number; quality: number } } }).__game?.stats ?? { fps: 0, quality: 0 };
-  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   Ctrl+Q leave`;
+  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   L look again   Ctrl+Q leave`;
 }

@@ -140,11 +140,40 @@ evening light; a real Wii Remote; the laptop on mains power with the real scene.
 
 - `look.ts` is what somebody looks like (skin, hair, hat, glasses, beard, clothes, build), plain data. `avatar.ts` draws a toy
   person from it and moves it with the `Pose`. Balls and tubes from joint to joint: any pose stays in one piece, and noise in
-  the skeleton does not tear it. Until the camera reads the look (`look/`, in progress) it is random.
+  the skeleton does not tear it. `look/` reads the look from the camera (below).
 - Look at a sheet of very different people before calling it done: noses that were fine on light skin came out black on dark
   skin, and beards and hair need a shaped, thick edge or they look like a mask.
 - The lane's colour is on the wrists and the chest, because the clothes are the player's own.
 - A likeness must be kind: `build` is mild, and what the camera is not sure of is left out.
+
+### Reading it from the camera
+
+`look/dresser.ts` looks at each newcomer (`find.ts`), dresses the avatar after 2 answers and for the last time after 5, and starts
+again when the lane was empty for 3 s. In the playground L looks at everybody again. The pictures stay in the page's memory.
+
+- Two models: MediaPipe `selfie_multiclass` (which pixels are hair, skin, clothes) and the picture half of OpenAI's CLIP (cap or
+  beanie, sleeves, child...). One processor core, never the GPU: about 0.9 s a look, 2-3 s for the first, and 1 GB of
+  memory, given back 15 s after the last look. On the mini PC with 3 players the skeletons stayed at 29/s and 33 ms.
+- They are 368 MB: `make look-models`. The page gets them at `/__models/`, so they are not copied into every build.
+- **How often it is right**: 129 people in freely licensed photos that were not used to tune it, each by day and with simulated
+  lamp light. Precision = when it says so, is it true; recall = how many of them it finds.
+
+| | Precision | Recall | | Precision | Recall |
+|---|---|---|---|---|---|
+| Any hat | 100% | 82% | Child | 100% | 93% |
+| Cap | 95% | 88% | Long hair | 87% | 83% |
+| Beanie | 100% | 64% | Long / short sleeves | 99 / 98% | 93 / 99% |
+| Glasses | 86% | 56% | Long / short trousers | 99 / 94% | 94 / 95% |
+| Beard | 88% | 39% | Skirt | 84% | 64% |
+
+- Colours: the shirt gets the same or the neighbouring name in 88%, trousers 81%, shoes 78%. Brown hair is drawn black in about 40%.
+- Skin: about 1 to 1.5 steps off on a scale of 10. Dark skin stays dark; a light face in deep shade comes out too dark.
+- Helmets and hats with a brim have no value of their own, and some became caps. It never says curly or moustache; bald is barely tested.
+- **Not tried**: a real room, a real webcam, lamp light, real children. So a wardrobe to correct it by hand is still needed.
+- **Whoever cannot be read must not keep the others waiting**: always picking the player with the fewest answers did exactly that, for ever.
+- LiteRT's loader calls `importScripts`, which a module worker refuses: `look/models.ts` has the way round it.
+- onnxruntime-web was left out: under the house rule of 1000 stars (362 on 2026-12-30). LiteRT has 3.8k, MediaPipe 38k, CLIP 35k. The CLIP file
+  is somebody's conversion on Hugging Face, the same as OpenAI's on 20 pictures and pinned by its sha256.
 
 ## Hardware
 

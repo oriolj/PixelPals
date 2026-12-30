@@ -64,8 +64,8 @@ the 2-year-old. Everything learned so far, stack and measurements included: **[b
 
 - [x] Tracking, Wii Remote reader and the test page (`make mirror`).
 - [x] A very small game that uses all of it: the bubble playground (`make playground`).
-- [ ] Avatars that look like the players: drawing done (`shared/web/body/avatar.ts`), reading it from the camera in progress. Then a
-      wardrobe without text on the join screen, to correct it by touching pictures.
+- [ ] Avatars that look like the players: drawing done (`shared/web/body/avatar.ts`), reading it from the camera done
+      (`look/`), not tried on real people yet. Next: a wardrobe without text on the join screen, to correct it by touching pictures.
 - [ ] The mirror with the real children in the real room, and a real Wii Remote.
 - [ ] **A session on the delay between a movement and the screen** (Oriol, 2026-12-30): make it as short as
   possible, prediction included, as VR headsets do. Ideas and order: [body-games.md](body-games.md#roadmap-the-shortest-delay).
