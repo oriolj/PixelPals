@@ -163,9 +163,12 @@ again when the lane was empty for 3 s. In the playground L looks at everybody ag
 | Any hat | 100% | 82% | Child | 100% | 93% |
 | Cap | 95% | 88% | Long hair | 87% | 83% |
 | Beanie | 100% | 64% | Long / short sleeves | 99 / 98% | 93 / 99% |
-| Glasses | 86% | 56% | Long / short trousers | 99 / 94% | 94 / 95% |
+| Glasses | 72% | 71% | Long / short trousers | 99 / 94% | 94 / 95% |
 | Beard | 88% | 39% | Skirt | 84% | 64% |
 
+- **Glasses are said more easily than the rest** since the first real person who tried it wore glasses and the avatar did not
+  (2026-12-30). Before: 86% and 56%. Now about 8 in 100 bare faces get glasses. Some glasses score no higher than a bare face, so no
+  setting finds them all: G in the playground puts them on or takes them off (with more players, for whoever has a hand up).
 - Colours: the shirt gets the same or the neighbouring name in 88%, trousers 81%, shoes 78%. Brown hair is drawn black in about 40%.
 - Skin: about 1 to 1.5 steps off on a scale of 10. Dark skin stays dark; a light face in deep shade comes out too dark.
 - Helmets and hats with a brim have no value of their own, and some became caps. It never says curly or moustache; bald is barely tested.

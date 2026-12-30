@@ -84,11 +84,12 @@ it('nothing seen is null, not a guess', () => {
 const say = (words: Partial<Record<Word, number>>, more: Partial<Measures> = {}): Measures =>
   ({ ...seen(), words: { ...(Object.fromEntries(Object.keys(WORDS).map((w) => [w, -4])) as Record<Word, number>), ...words }, ...more });
 
-it('a clear hat, glasses, beard and skirt are worn; faint ones are left out', () => {
+it('a clear hat, glasses, beard and skirt are worn; of the faint ones only the glasses', () => {
   expect(decide(say({}))).toMatchObject({ hat: 'none', glasses: false, beard: 'none', skirt: false, child: false });
   expect(decide(say({ glasses: 4, beard: 4, skirt: 4 }))).toMatchObject({ glasses: true, beard: 'beard', skirt: true });
   const faint = decide(say({ glasses: 1.4, beard: 1, skirt: 1.7 }));
-  for (const key of ['glasses', 'beard', 'skirt'] as const) expect(faint).not.toHaveProperty(key);
+  expect(faint.glasses).toBe(true);
+  for (const key of ['beard', 'skirt'] as const) expect(faint).not.toHaveProperty(key);
   expect(decide(say({ cap: 8, otherHat: 0 }, { onHead: 0.9 })).hat).toBe('cap');
   expect(decide(say({ beanie: 8, cap: 0, otherHat: 0 }, { onHead: 0.9 })).hat).toBe('beanie');
 });

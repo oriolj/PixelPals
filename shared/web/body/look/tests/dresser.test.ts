@@ -41,6 +41,22 @@ it('looks again at the next person, but not after a short absence', async () => 
   expect(next.worn.map((l) => !!l)).toEqual([true, true, false, true, true]); // not in the last one's clothes
 });
 
+it('a correction stays, whatever the camera says later, until somebody else comes', async () => {
+  const worn: (Look | null)[] = [], dresser = new Dresser((_lane, look) => { worn.push(look); }, { find: async () => ({ glasses: false }), close: () => {} });
+  const tick = async (from: number, to: number, there = true) => {
+    for (let i = from * 10; i < to * 10; i++) { dresser.update(i / 10, [there ? body : null], video); await Promise.resolve(); await Promise.resolve(); }
+  };
+  await tick(0, 1);
+  dresser.fix(0, (look) => ({ glasses: !look.glasses }));
+  await tick(1, 5);
+  dresser.again();
+  await tick(5, 10);
+  expect(worn.at(-1)!.glasses).toBe(true);
+  await tick(10, 14, false);
+  await tick(14, 20);
+  expect(worn.at(-1)!.glasses).toBe(false);
+});
+
 it('without models nobody is asked twice', async () => {
   const r = await run(5, () => true, () => { throw new Error('no models'); });
   expect([r.asked, r.worn.length]).toEqual([1, 0]);

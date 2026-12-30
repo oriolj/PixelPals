@@ -16,7 +16,7 @@ const GONE = 3;          // seconds away until somebody is forgotten
 const IDLE = 15;         // seconds with nobody to look at until the models' memory is given back
 const RETRY = 0.4;       // seconds after a moment that was no good
 
-interface Seat { since: number; seen: number; tried: number; answers: Partial<Look>[]; visit: number }
+interface Seat { since: number; seen: number; tried: number; answers: Partial<Look>[]; visit: number; fixed: Partial<Look> }
 type Finder = Pick<LookFinder, 'find' | 'close'>;
 
 export class Dresser {
@@ -37,13 +37,23 @@ export class Dresser {
   /** Look at everybody again: somebody put a hat on. */
   again(): void { for (const s of this.seats) { s.answers = []; s.visit++; } }
 
+  /** Somebody says what the camera got wrong. It holds until they leave; looking `again` does not undo it. */
+  fix(lane: number, change: (look: Look) => Partial<Look>): void {
+    const s = this.seats[lane];
+    if (!s) return;
+    Object.assign(s.fixed, change(this.look(s)));
+    this.wear(lane, this.look(s));
+  }
+
+  private look(s: Seat): Look { return { ...dress(s.answers), ...s.fixed }; }
+
   update(now: number, bodies: readonly (Body | null)[], video: HTMLVideoElement): void {
-    if (this.seats.length !== bodies.length) this.seats = bodies.map(() => ({ since: 0, seen: -Infinity, tried: -Infinity, answers: [], visit: Math.random() }));
+    if (this.seats.length !== bodies.length) this.seats = bodies.map(() => ({ since: 0, seen: -Infinity, tried: -Infinity, answers: [], visit: Math.random(), fixed: {} }));
     bodies.forEach((body, lane) => {
       const s = this.seats[lane];
       if (!body) return;
       if (now - s.seen > GONE && s.seen > -Infinity) this.wear(lane, null);
-      if (now - s.seen > GONE) Object.assign(s, { since: now, answers: [], visit: s.visit + 1 });
+      if (now - s.seen > GONE) Object.assign(s, { since: now, answers: [], visit: s.visit + 1, fixed: {} });
       s.seen = now;
     });
     if (this.busy || this.broken || now < this.next) return;
@@ -63,7 +73,7 @@ export class Dresser {
       if (!seen) { this.next = now + RETRY; return; }
       if (this.seats[lane] !== seat || seat.visit !== visit) return; // that was somebody else
       seat.answers.push(seen);
-      if (seat.answers.length === FIRST || seat.answers.length === ENOUGH) this.wear(lane, dress(seat.answers));
+      if (seat.answers.length === FIRST || seat.answers.length === ENOUGH) this.wear(lane, this.look(seat));
     }, (e: Error) => {
       this.busy = false;
       this.broken = true; // no models: everybody keeps what they wear

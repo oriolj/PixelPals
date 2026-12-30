@@ -4,7 +4,7 @@
  * What there is to do: sim.ts. Without a camera, or beside it, the keyboard and pads move puppets too:
  * the stick moves the hands, A hops, and up holds both hands high.
  * Everybody's avatar is dressed like them, from the camera (look/dresser.ts).
- * Keys: 1-4 lanes, N numbers, C camera window, L look at everybody again, Ctrl+Q (or Back+Start) leave. Demo screen: play.
+ * Keys: 1-4 lanes, N numbers, C camera window, L look at everybody again, G glasses on or off (the only player, or whoever has a hand up), Ctrl+Q (or Back+Start) leave. Demo screen: play.
  */
 import { Dresser } from '@shared/body/look/dresser.ts';
 import { PLAIN, randomLook, type Look } from '@shared/body/look.ts';
@@ -33,14 +33,21 @@ let showCamera = !query.has('nocamera');
 // Our own keys first: the loose-key player would take them for a press.
 addEventListener('keydown', (e) => {
   const digit = /^Digit([1-4])$/.exec(e.code);
-  if (e.ctrlKey || (!digit && !['KeyN', 'KeyC', 'KeyL'].includes(e.code))) return;
+  if (e.ctrlKey || (!digit && !['KeyN', 'KeyC', 'KeyL', 'KeyG'].includes(e.code))) return;
   e.stopImmediatePropagation();
   if (e.repeat) return;
   if (digit) setLanes(Number(digit[1]));
   else if (e.code === 'KeyN') showNumbers = !showNumbers;
   else if (e.code === 'KeyL') dresser?.again();
+  else if (e.code === 'KeyG') glasses();
   else { showCamera = !showCamera; drawCamera(); }
 }, { capture: true });
+
+/** The camera misses glasses more than anything else. */
+function glasses() {
+  const who = whoRaised(sim.state.players.map((p) => p.pose), []);
+  if (who) dresser?.fix(who.lane, (look) => ({ glasses: !look.glasses }));
+}
 
 const players = new Players({ seatCount: 4 });
 const audio = createAudio();
@@ -181,5 +188,5 @@ function line(): string {
   if (performance.now() - at < 500) return shown;
   at = performance.now();
   const r = stats.report(), n = Math.round, { fps, quality } = (window as unknown as { __game?: { stats: { fps: number; quality: number } } }).__game?.stats ?? { fps: 0, quality: 0 };
-  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   L look again   Ctrl+Q leave`;
+  return shown = `game ${fps}/s (quality ${quality + view.strain})   skeletons ${n(r.tracked)}/s   delay ${n(r.delay.median)} ms (worst ${n(r.delay.worst)})\n1-4 lanes   N numbers   C camera   L look again   G glasses   Ctrl+Q leave`;
 }

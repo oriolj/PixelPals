@@ -37,8 +37,8 @@ export function decide(m: Measures): Partial<Look> {
     if (m.hat) look.hatColor = m.hat.hex;
   }
 
-  const glasses = says('glasses', 0.5, -0.5);
-  if (glasses !== null) look.glasses = glasses;
+  // Easier to say than the rest: somebody who wears glasses misses them at once, and glasses on a bare face are only funny.
+  look.glasses = says('glasses', -0.7, -0.7)!;
 
   const beard = child ? false : says('beard', 0.5, -0.5);
   if (beard !== null) look.beard = beard ? 'beard' : 'none';
